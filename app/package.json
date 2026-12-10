@@ -1,0 +1,23 @@
+{
+  "name": "financeiro-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "demo": "node scripts/gerar-demo.mjs"
+  },
+  "dependencies": {
+    "lucide": "^0.460.0",
+    "pdfjs-dist": "4.10.38"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "6.4.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
