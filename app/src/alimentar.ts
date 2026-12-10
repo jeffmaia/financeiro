@@ -1,15 +1,17 @@
 /* Aba Alimentar. Onde se sobe arquivo, classifica, marca fixa, escreve observação e divide transação */
 import { carregarExemplo, E, importarArquivos, NAO, PALETA, salvar } from './estado'
-import { categoriaDe, corDe, ehFixa, fixas, historico, iconeDe, mesesDisponiveis, nomeDe, nomeMes, renda, transacoesDoMes } from './calculo'
+import { ativas, categoriaDe, corDe, ehFixa, fixas, historico, pedacosDoMes, usoDaCategoria, iconeDe, mesesDisponiveis, nomeDe, nomeMes, renda, transacoesDoMes } from './calculo'
 import { brl, brl2, esc } from './graficos'
 import { icone, iconeAcao, ICONES } from './icones'
 import { chave, num } from './leitores'
+import { arquivar, desfazer, excluir, mesclar, podeExcluir, reativar } from './categorias'
+import { abrirFolha, fecharFolha, ligarTrocas, linhaEditavel } from './folha'
 import { conectar, desconectar, estadoNuvem, sincronizar } from './nuvem'
 import { curto, ligarSeletor, mesesDoAno, seletorDeAno, textoSobre, ui } from './comum'
 import type { Tx } from './tipos'
 
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
-const opcoes = (sel: string) => [...E.categorias.map((c) => c.nome), NAO].map((n) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')
+const opcoes = (sel: string) => [...E.categorias.filter((c) => !c.arquivada || c.nome === sel).map((c) => c.nome), NAO].map((n) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')
 const bolinha = (cat: string, tam = 34) => `<span class="ico" style="width:${tam}px;height:${tam}px;background:${corDe(cat)};color:${textoSobre(corDe(cat))}">${icone(iconeDe(cat), Math.round(tam * 0.52))}</span>`
 let msgImport = '', filtro = '', busca = '', armado: string | null = null, catAberta: number | null = null
 
@@ -50,9 +52,9 @@ export function alimentar(raiz: HTMLElement) {
         <p class="total">Total por mês <b>${brl2(fx.reduce((s, f) => s + f.v, 0))}</b></p>
       </div>
       <div class="cartao"><h2>Categorias e tetos</h2><p class="sub">Arraste a barra para planejar o mês. Os botões usam a média dos últimos seis meses ou o mês passado, e o risco na barra marca a média. Toque no ícone para trocar cor e ícone.</p>
-        <div class="cats">${E.categorias.map(linhaCategoria).join('')}</div>
+        <div class="cats">${E.categorias.map((c, i) => (c.arquivada ? '' : linhaCategoria(c, i))).join('')}</div>
         <form class="nova" id="nova-cat"><input id="nova-nome" placeholder="Nova categoria" required><button class="botao">Adicionar</button></form>
-        ${armado?.startsWith('cat') ? '<p class="sub">Toque no ✓ para apagar. As transações dela vão para Outros.</p>' : ''}
+        ${extrasCategorias()}
       </div>
     </div>
   </section>
@@ -113,7 +115,7 @@ function linhaCategoria(c: (typeof E.categorias)[0], i: number) {
       <button class="ico-btn" data-abrir-cat="${i}" aria-expanded="${catAberta === i}" aria-label="Trocar cor e ícone de ${esc(c.nome)}">${bolinha(c.nome, 36)}</button>
       <input class="nome-cat" data-nome="${i}" value="${esc(c.nome)}" aria-label="Nome da categoria">
       <label class="interruptor"><span>Fixa</span><input type="checkbox" role="switch" data-catfixa="${i}" ${c.fixa ? 'checked' : ''}></label>
-      <button class="x" data-apagar="${i}" aria-label="Apagar ${esc(c.nome)}">${armado === 'cat' + i ? '✓' : '×'}</button>
+      ${c.nome === 'Outros' ? '<span class="x-vazio"></span>' : `<button class="x mais" data-gerir="${esc(c.nome)}" aria-label="Arquivar, mesclar ou excluir ${esc(c.nome)}" title="Arquivar, mesclar ou excluir">${iconeAcao('mais')}</button>`}
     </div>
     <div class="teto">
       <div class="barra-teto" style="--p:${pct(teto)}%">
@@ -205,12 +207,9 @@ function ligar(raiz: HTMLElement, todas: Tx[], meses: string[]) {
   })
   de<HTMLButtonElement>('[data-usar]').forEach((bt) => (bt.onclick = () => { const v = +bt.dataset.v!; E.categorias[+bt.dataset.usar!].teto = v > 0 ? v : undefined; salvar() }))
   de<HTMLInputElement>('[data-nome]').forEach((el) => (el.onchange = () => { const c = E.categorias[+el.dataset.nome!], novo = el.value.trim(); if (!novo || E.categorias.some((x) => x !== c && x.nome === novo)) { el.value = c.nome; return } trocarCategoria(c.nome, novo); c.nome = novo; salvar() }))
-  de<HTMLButtonElement>('[data-apagar]').forEach((bt) => (bt.onclick = () => {
-    const i = +bt.dataset.apagar!
-    if (armado !== 'cat' + i) { armado = 'cat' + i; redesenhar(); return }
-    armado = null; catAberta = null; const c = E.categorias[i]; if (c.nome === 'Outros') { redesenhar(); return }
-    trocarCategoria(c.nome, 'Outros'); E.categorias.splice(i, 1); salvar()
-  }))
+  de<HTMLButtonElement>('[data-gerir]').forEach((bt) => (bt.onclick = () => gerirCategoria(bt.dataset.gerir!)))
+  de<HTMLButtonElement>('[data-reativar]').forEach((bt) => (bt.onclick = () => { reativar(bt.dataset.reativar!); salvar() }))
+  de<HTMLButtonElement>('[data-desfazer]').forEach((bt) => (bt.onclick = () => { const m = E.mesclagens?.find((x) => x.quando === bt.dataset.desfazer); if (m) { desfazer(m); salvar() } }))
   raiz.querySelector<HTMLFormElement>('#nova-cat')!.onsubmit = (e) => {
     e.preventDefault(); const n = raiz.querySelector<HTMLInputElement>('#nova-nome')!.value.trim()
     if (!n || n === NAO || E.categorias.some((c) => c.nome === n)) return
@@ -247,6 +246,56 @@ function cartaoNuvem() {
     </form>
     ${msgNuvem ? `<p class="sub neg">${esc(msgNuvem)}</p>` : ''}${exemplo}
     ${E.exemplo ? '' : `<button class="link" id="exemplo">${armado === 'exemplo' ? 'Confirmar, apaga o que está no aparelho' : 'Voltar para os dados de exemplo'}</button>`}</div>`
+}
+
+/* Arquivadas e mesclagens recentes, embaixo da lista de categorias */
+function extrasCategorias() {
+  const arq = E.categorias.filter((c) => c.arquivada), mes = (E.mesclagens || []).slice(0, 3)
+  return `${arq.length ? `<div class="extras"><span class="rotulo">Arquivadas</span>${arq.map((c) => `<div class="extra">${bolinha(c.nome, 28)}<span><b>${esc(c.nome)}</b><small>desde ${c.arquivada!.split('-').reverse().join('/')}, o histórico continua</small></span><button class="link" data-reativar="${esc(c.nome)}">Reativar</button></div>`).join('')}</div>` : ''}
+  ${mes.length ? `<div class="extras"><span class="rotulo">Mesclagens recentes</span>${mes.map((m) => `<div class="extra"><span class="ico ico-vazio">${iconeAcao('mesclar')}</span><span><b>${esc(m.de)} em ${esc(m.para)}</b><small>${m.n} ${m.n === 1 ? 'transação movida' : 'transações movidas'} em ${new Date(m.quando).toLocaleDateString('pt-BR')}</small></span><button class="link" data-desfazer="${esc(m.quando)}">Desfazer</button></div>`).join('')}</div>` : ''}`
+}
+
+/* Folha para arquivar, mesclar ou excluir uma categoria, mostrando antes o que está ligado a ela */
+function gerirCategoria(cat: string) {
+  let feito: ReturnType<typeof mesclar> = null, destino = 'Outros', confirmar = false
+  abrirFolha('Categoria', (corpo) => {
+    if (feito) {
+      const m = feito
+      corpo.innerHTML = `<div class="folha-cab"><span class="ico ico-vazio grande">${iconeAcao('mesclar', 22)}</span><div><h2>Mesclada</h2><p class="sub">${m.n} ${m.n === 1 ? 'transação foi' : 'transações foram'} de ${esc(m.de)} para ${esc(m.para)}, em todos os meses.</p></div></div>
+        <div class="cartao"><p>${esc(m.de)} saiu da lista. Se foi engano, desfazer devolve a categoria com cor, ícone, teto e todas as transações.</p><div class="fim-editor"><button class="botao secundario" id="g-desfazer">Desfazer</button><button class="link" id="g-ok">Pronto</button></div></div>`
+      corpo.querySelector<HTMLButtonElement>('#g-desfazer')!.onclick = () => { desfazer(m); feito = null; salvar() }
+      corpo.querySelector<HTMLButtonElement>('#g-ok')!.onclick = fecharFolha
+      return
+    }
+    const c = E.categorias.find((x) => x.nome === cat)
+    if (!c) { fecharFolha(); return }
+    const m = ui.mes, uso = usoDaCategoria(cat, m)
+    const itens = m ? pedacosDoMes(m).filter((p) => p.cat === cat).sort((a, b) => (a.tx.date < b.tx.date ? 1 : -1)) : []
+    const alvos = ativas().filter((x) => x.nome !== cat)
+    if (!alvos.some((x) => x.nome === destino)) destino = alvos[0]?.nome || 'Outros'
+    corpo.innerHTML = `<div class="folha-cab">${bolinha(cat, 44)}<div><h2>${esc(cat)}</h2><p class="sub">${uso.total ? `${uso.total} ${uso.total === 1 ? 'transação' : 'transações'} em ${uso.meses} ${uso.meses === 1 ? 'mês' : 'meses'}, ${uso.noMes} em ${m ? nomeMes(m) : 'nenhum mês'}` : 'Nenhuma transação usa esta categoria'}</p></div></div>
+      ${uso.total ? `<div class="cartao bloco-gerir"><h3>Mesclar em outra categoria</h3>
+        <p class="sub">Move as ${uso.total} transações de todos os meses, inclusive partes de divisões, e tira ${esc(cat)} da lista. Os relatórios dos meses passados passam a mostrar a categoria nova. Dá para desfazer depois.</p>
+        <div class="linha-gerir"><select id="g-destino" aria-label="Mesclar em">${alvos.map((x) => `<option${x.nome === destino ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
+        <button class="botao" id="g-mesclar">${confirmar ? `Confirmar, mover ${uso.total}` : 'Mesclar'}</button></div></div>` : ''}
+      <div class="cartao bloco-gerir"><h3>${c.arquivada ? 'Arquivada' : 'Arquivar'}</h3>
+        <p class="sub">${c.arquivada ? `Arquivada em ${c.arquivada.split('-').reverse().join('/')}. Os meses até lá continuam com ela.` : `Os meses que já passaram continuam com ${esc(cat)}. Ela sai das escolhas, dos tetos e do planejado, e compras novas desses estabelecimentos caem em Outros. Reativar devolve tudo.`}</p>
+        <button class="botao secundario" id="g-arquivar">${c.arquivada ? 'Reativar' : 'Arquivar'}</button></div>
+      <div class="cartao bloco-gerir"><h3>Excluir de vez</h3>
+        ${podeExcluir(cat) ? `<p class="sub">Nenhuma transação usa ${esc(cat)}, então ela pode sair sem mexer em nenhum mês.</p><button class="botao perigo" id="g-excluir">Excluir ${esc(cat)}</button>`
+          : `<p class="sub">Só aparece quando nenhuma transação usa a categoria, para nenhum mês passado mudar sem você ver. Mescle, arquive ou troque as transações abaixo uma a uma.</p>`}</div>
+      ${itens.length ? `<h3 class="titulo-lista">Em ${nomeMes(m!)}, ${itens.length} ${itens.length === 1 ? 'transação' : 'transações'}</h3><div class="lista-folha">${itens.map((p, i) => linhaEditavel(p, i)).join('')}</div>` : ''}`
+    ligarTrocas(corpo, itens)
+    const sel = corpo.querySelector<HTMLSelectElement>('#g-destino')
+    if (sel) sel.onchange = () => { destino = sel.value; confirmar = false }
+    corpo.querySelector<HTMLButtonElement>('#g-mesclar')?.addEventListener('click', () => {
+      if (!confirmar) { confirmar = true; abrirFolhaDeNovo(); return }
+      feito = mesclar(cat, destino); confirmar = false; salvar()
+    })
+    corpo.querySelector<HTMLButtonElement>('#g-arquivar')!.onclick = () => { if (c.arquivada) reativar(cat); else arquivar(cat); salvar() }
+    corpo.querySelector<HTMLButtonElement>('#g-excluir')?.addEventListener('click', () => { excluir(cat); catAberta = null; salvar(); fecharFolha() })
+  })
+  function abrirFolhaDeNovo() { salvar(false) }
 }
 
 function guardarAjuste(id: string, a: { nota?: string; partes?: { nome: string; cat: string; v: number }[] }) {

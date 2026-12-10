@@ -41,7 +41,7 @@ aoMudar(() => redesenhar())
 
 /* Uma linha de transação com o dia da semana e a categoria que dá para trocar ali mesmo */
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
-const opcoes = (sel: string) => [...E.categorias.map((c) => c.nome), NAO].map((n) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')
+const opcoes = (sel: string) => [...E.categorias.filter((c) => !c.arquivada || c.nome === sel).map((c) => c.nome), NAO].map((n) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')
 export const bolinha = (cat: string, tam = 34) => `<span class="ico" style="width:${tam}px;height:${tam}px;background:${corDe(cat)};color:${textoSobre(corDe(cat))}">${icone(iconeDe(cat), Math.round(tam * 0.52))}</span>`
 export function linhaEditavel(p: Pedaco, i: number, comData = true) {
   const t = p.tx, d = new Date(+t.date.slice(0, 4), +t.date.slice(5, 7) - 1, +t.date.slice(8, 10)), nota = E.ajustes[t.id]?.nota

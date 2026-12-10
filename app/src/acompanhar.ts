@@ -39,7 +39,7 @@ export function acompanhar(raiz: HTMLElement) {
   const cats: Grupo[] = todas.map((g) => ({ ...g, v: ui.filtroFV === 'fixo' ? g.fixo : ui.filtroFV === 'variavel' ? g.v - g.fixo : g.v })).filter((g) => g.v >= 1).sort((a, b) => b.v - a.v)
   const totCats = cats.reduce((s, c) => s + c.v, 0)
   if (ui.categoria && !cats.some((c) => c.cat === ui.categoria)) ui.categoria = null
-  const tetos = E.categorias.filter((c) => c.teto && c.nome !== NAO)
+  const tetos = E.categorias.filter((c) => c.teto && !c.arquivada && c.nome !== NAO)
   const tetoTotal = tetos.reduce((s, c) => s + (c.teto || 0), 0)
   const atual = m === iso(hoje).slice(0, 7)
   const dias = diaADia(m)

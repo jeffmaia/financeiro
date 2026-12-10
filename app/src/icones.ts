@@ -1,5 +1,5 @@
 /* Ícones das categorias, da biblioteca Lucide. Só os usados entram no app */
-import { createElement, NotebookPen, Split, Ban, Baby, Bike, BookOpen, Briefcase, Bus, Car, CircleDashed, Coffee, Droplet, Dumbbell, Film, Fuel, Gamepad2, Gift, GraduationCap, HeartPulse, House, Landmark, Martini, Music, PawPrint, Percent, PiggyBank, Pill, Plane, Receipt, Repeat, Scissors, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Stethoscope, Utensils, Wifi, Wrench, Zap } from 'lucide'
+import { createElement, Ellipsis, Merge, NotebookPen, Split, Ban, Baby, Bike, BookOpen, Briefcase, Bus, Car, CircleDashed, Coffee, Droplet, Dumbbell, Film, Fuel, Gamepad2, Gift, GraduationCap, HeartPulse, House, Landmark, Martini, Music, PawPrint, Percent, PiggyBank, Pill, Plane, Receipt, Repeat, Scissors, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Stethoscope, Utensils, Wifi, Wrench, Zap } from 'lucide'
 
 export const ICONES = {
   casa: House, mercado: ShoppingCart, compras: ShoppingBag, saude: HeartPulse, lazer: Martini, assinatura: Repeat, carro: Car, entrega: Bike,
@@ -9,7 +9,7 @@ export const ICONES = {
   poupanca: PiggyBank, banco: Landmark, musica: Music, cinema: Film, remedio: Pill, medico: Stethoscope, cuidado: Sparkles, nao: Ban,
 }
 /* Ícones de ação, fora da escolha de categoria */
-const ACOES = { nota: NotebookPen, dividir: Split }
+const ACOES = { nota: NotebookPen, dividir: Split, mais: Ellipsis, mesclar: Merge }
 export function iconeAcao(n: keyof typeof ACOES, tam = 17) { const el = createElement(ACOES[n]); el.setAttribute('width', String(tam)); el.setAttribute('height', String(tam)); el.setAttribute('aria-hidden', 'true'); return el.outerHTML }
 export type NomeIcone = keyof typeof ICONES
 export const ICONE_PADRAO: Record<string, NomeIcone> = {

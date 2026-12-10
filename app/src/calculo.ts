@@ -13,7 +13,12 @@ export const mesAnterior = (k: string) => { const d = new Date(+k.slice(0, 4), +
 
 /* Regras e marcações */
 export const regraDe = (m: string) => E.regras[chave(m)]
-export const categoriaDe = (t: Tx) => regraDe(t.merchant)?.cat || t.auto || 'Outros'
+/* Categoria arquivada vale só até o mês em que foi arquivada. Depois disso o estabelecimento cai em Outros */
+export const categoriaDe = (t: Tx) => {
+  const c = regraDe(t.merchant)?.cat || t.auto || 'Outros', a = E.categorias.find((x) => x.nome === c)?.arquivada
+  return a && t.date.slice(0, 7) > a.slice(0, 7) ? 'Outros' : c
+}
+export const ativas = () => E.categorias.filter((c) => !c.arquivada)
 export const nomeDe = (t: Tx) => regraDe(t.merchant)?.apelido || t.title
 export const categoria = (nome: string) => E.categorias.find((c) => c.nome === nome)
 export const corDe = (nome: string) => (nome === NAO ? 'var(--suave)' : categoria(nome)?.cor || '#3f4a5a')
@@ -175,7 +180,7 @@ export function parcelasPorMes(lista: Parcelado[], meses = 12) {
 export function planejadoRestante(cartoes: Cobranca[]) {
   /* O teto de cada categoria já inclui as fixas e as parcelas dela, que entram no comprometido por outro caminho */
   const fx = fixas(), pc = parcelados()
-  const tetoVar = E.categorias.filter((c) => c.teto && !c.fixa && c.nome !== NAO).reduce((s, c) => {
+  const tetoVar = E.categorias.filter((c) => c.teto && !c.fixa && !c.arquivada && c.nome !== NAO).reduce((s, c) => {
     const ja = fx.filter((f) => f.cat === c.nome).reduce((a, f) => a + f.v, 0) + pc.filter((p) => p.cat === c.nome).reduce((a, p) => a + p.valor, 0)
     return s + Math.max(0, (c.teto || 0) - ja)
   }, 0)
@@ -201,4 +206,17 @@ export function parcelasNaFatura(cartaoId?: string) {
     if (imp.due! > due) due = imp.due!
   }
   return { v, mes: due.slice(0, 7) }
+}
+
+/* Onde uma categoria aparece: transações inteiras, partes e restantes, no mês e no total */
+export function usoDaCategoria(cat: string, mes?: string | null) {
+  let total = 0, noMes = 0
+  const meses = new Set<string>()
+  for (const imp of Object.values(E.imports)) for (const t of transacoes(imp)) for (const p of pedacos(t)) {
+    if (p.cat !== cat) continue
+    total++
+    const m = imp.kind === 'cartao' ? competencia(imp) : t.date.slice(0, 7)
+    meses.add(m); if (m === mes) noMes++
+  }
+  return { total, noMes, meses: meses.size }
 }

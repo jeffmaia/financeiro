@@ -63,7 +63,7 @@ export function transacoes(imp: Importacao): Tx[] {
 export function aprender(txs: Tx[]) {
   for (const t of txs) {
     const k = chave(t.merchant)
-    if (!E.regras[k]) E.regras[k] = { cat: t.auto || categoriaSugerida(t.merchant), src: 'auto', nome: t.merchant }
+    if (!E.regras[k]) { const c = t.auto || categoriaSugerida(t.merchant); E.regras[k] = { cat: E.categorias.find((x) => x.nome === c)?.arquivada ? 'Outros' : c, src: 'auto', nome: t.merchant } }
     if (!E.categorias.some((c) => c.nome === E.regras[k].cat) && E.regras[k].cat !== NAO)
       E.categorias.push({ nome: E.regras[k].cat, cor: PALETA[E.categorias.length % PALETA.length], icone: ICONE_PADRAO[E.regras[k].cat] || 'outros' })
   }
