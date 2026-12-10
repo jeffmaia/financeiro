@@ -1,1 +1,1 @@
-{ "name": "Financeiro", "short_name": "Financeiro", "start_url": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff", "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Financeiro", "short_name": "Financeiro", "start_url": "./", "display": "standalone", "background_color": "#f2f2f7", "theme_color": "#f2f2f7", "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }] }

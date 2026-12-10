@@ -78,7 +78,7 @@ export function ciclo(c: Cartao, t: Date) {
   if (vence <= fecha) vence = new Date(fecha.getFullYear(), fecha.getMonth() + 1, c.venc)
   return { fecha, vence, faltam: Math.round((+fecha - +t) / 864e5) }
 }
-const ultimaFatura = (card: string) => faturas().filter((i) => i.card === card).sort((a, b) => (a.due! < b.due! ? 1 : -1))[0]
+export const ultimaFatura = (card: string) => faturas().filter((i) => i.card === card).sort((a, b) => (a.due! < b.due! ? 1 : -1))[0]
 export function parcelasPara(card: string, vence: Date) {
   const imp = ultimaFatura(card)
   if (!imp) return 0
@@ -128,4 +128,54 @@ export function plano(hoje: Date, desloc: number) {
   const fixoConta = fixasDe('Conta')
   const cartoes = E.cartoes.map((c) => cobrancaDoCartao(c, mes, hoje))
   return { mes, fixoConta, cartoes, total: fixoConta + cartoes.reduce((s, x) => s + x.v, 0) }
+}
+
+/* Ícone de uma categoria, com o padrão para estados antigos que não tinham ícone */
+import { ICONE_PADRAO } from './icones'
+export const iconeDe = (cat: string) => categoria(cat)?.icone || ICONE_PADRAO[cat] || 'outros'
+
+/* Gasto de cada dia, separado em fixo e variável */
+export function diaADia(m: string) {
+  const dias = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate()
+  const out = Array.from({ length: dias }, () => ({ fixo: 0, variavel: 0 }))
+  for (const p of pedacosDoMes(m)) if (p.cat !== NAO) { const d = out[Math.min(dias, +p.tx.date.slice(8, 10)) - 1]; if (p.fixa) d.fixo += p.v; else d.variavel += p.v }
+  return out
+}
+
+/* Compras parceladas que ainda têm parcelas pela frente, pela última fatura de cada cartão */
+export type Parcelado = { nome: string; cartao: string; cartaoId: string; parcela: number; de: number; valor: number; faltam: number; restante: number; termina: string; cat: string }
+export function parcelados(): Parcelado[] {
+  const out: Parcelado[] = []
+  for (const c of E.cartoes) {
+    const imp = ultimaFatura(c.id)
+    if (!imp) continue
+    const v = pd(imp.due!)
+    for (const t of transacoes(imp)) {
+      if (!t.pof || t.pn >= t.pof) continue
+      const faltam = t.pof - t.pn
+      const fim = new Date(v.getFullYear(), v.getMonth() + faltam, 1)
+      out.push({ nome: nomeDe(t).replace(/\s-\sParcela.*$/i, '').replace(/ Parcela \d+\/\d+$/i, ''), cartao: c.name, cartaoId: c.id, parcela: t.pn, de: t.pof, valor: t.amount, faltam, restante: t.amount * faltam, termina: iso(fim).slice(0, 7), cat: categoriaDe(t) })
+    }
+  }
+  return out.sort((a, b) => (a.termina < b.termina ? 1 : -1))
+}
+/* Quanto as parcelas já assumidas cobram em cada um dos próximos meses de vencimento */
+export function parcelasPorMes(lista: Parcelado[], meses = 12) {
+  const hoje = new Date(), base = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)
+  return Array.from({ length: meses }, (_, i) => {
+    const m = new Date(base.getFullYear(), base.getMonth() + i, 1), k = iso(m).slice(0, 7)
+    return { mes: k, v: lista.filter((p) => p.termina >= k).reduce((s, p) => s + p.valor, 0) }
+  })
+}
+
+/* Variável planejado ainda por gastar no mês que vem, para somar ao comprometido quando ligado */
+export function planejadoRestante(previstoCartoes: number, digitado: number) {
+  /* O teto de cada categoria já inclui as fixas e as parcelas dela, que entram no comprometido por outro caminho */
+  const fx = fixas(), pc = parcelados()
+  const tetoVar = E.categorias.filter((c) => c.teto && !c.fixa && c.nome !== NAO).reduce((s, c) => {
+    const ja = fx.filter((f) => f.cat === c.nome).reduce((a, f) => a + f.v, 0) + pc.filter((p) => p.cat === c.nome).reduce((a, p) => a + p.valor, 0)
+    return s + Math.max(0, (c.teto || 0) - ja)
+  }, 0)
+  const jaLancado = Math.max(0, digitado - previstoCartoes)
+  return { tetoVar, jaLancado, restante: Math.max(0, tetoVar - jaLancado) }
 }

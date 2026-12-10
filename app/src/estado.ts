@@ -1,24 +1,26 @@
 /* Estado do app guardado no aparelho. Por enquanto tudo vem dos arquivos de exemplo em public/demo */
 import type { Estado, Importacao, Tx } from './tipos'
+import { ICONE_PADRAO } from './icones'
 import { categoriaSugerida, chave, lerExtratoNubank, lerFaturaMercadoPago, lerFaturaNubank, tipoDoArquivo } from './leitores'
 
 export const NAO = 'Não é gasto'
-export const PALETA = ['#2448d8', '#e0452b', '#5f7a1f', '#b7791f', '#7c4dcc', '#d6336c', '#0e7c90', '#8a5a3b', '#6b7fd7', '#9c2f2f', '#3f4a5a', '#b05fb5']
+/* Cores do sistema do iPhone, na ordem em que as categorias novas recebem */
+export const PALETA = ['#5856d6', '#ff9500', '#34c759', '#ff2d55', '#007aff', '#ff3b30', '#af52de', '#a2845e', '#00c7be', '#ffcc00', '#30b0c7', '#8e8e93', '#bf5af2', '#ff6482', '#66d4cf', '#ac8e68', '#5ac8fa', '#0a84ff', '#64d2ff', '#ffd60a']
 const CATS_INICIAIS = ['Casa', 'Mercado', 'Delivery', 'Saídas e lazer', 'Transporte', 'Saúde', 'Pet', 'Compras', 'Viagem', 'Assinaturas', 'Contas e serviços', 'Taxas', 'Outros']
 const CHAVE = 'financeiro:v1'
 
 export function estadoVazio(): Estado {
   return {
-    versao: 1,
+    versao: 2,
     cartoes: [{ id: 'nubank', name: 'Nubank', fech: 1, venc: 8 }, { id: 'mercadopago', name: 'Mercado Pago', fech: 8, venc: 13 }],
-    categorias: CATS_INICIAIS.map((nome, i) => ({ nome, cor: PALETA[i % PALETA.length], fixa: nome === 'Assinaturas' })),
+    categorias: CATS_INICIAIS.map((nome, i) => ({ nome, cor: PALETA[i % PALETA.length], icone: ICONE_PADRAO[nome], fixa: nome === 'Assinaturas' })),
     regras: {}, ajustes: {}, parcial: {}, naoRenda: {}, imports: {},
   }
 }
 
 export let E: Estado = carregar()
 function carregar(): Estado {
-  try { const t = localStorage.getItem(CHAVE); if (t) return { ...estadoVazio(), ...JSON.parse(t) } } catch { /* sem armazenamento */ }
+  try { const t = localStorage.getItem(CHAVE); if (t) { const v = JSON.parse(t); if (v.versao === 2) return { ...estadoVazio(), ...v } } } catch { /* sem armazenamento */ }
   return estadoVazio()
 }
 const ouvintes: (() => void)[] = []
@@ -60,7 +62,7 @@ export function aprender(txs: Tx[]) {
     const k = chave(t.merchant)
     if (!E.regras[k]) E.regras[k] = { cat: t.auto || categoriaSugerida(t.merchant), src: 'auto', nome: t.merchant }
     if (!E.categorias.some((c) => c.nome === E.regras[k].cat) && E.regras[k].cat !== NAO)
-      E.categorias.push({ nome: E.regras[k].cat, cor: PALETA[E.categorias.length % PALETA.length] })
+      E.categorias.push({ nome: E.regras[k].cat, cor: PALETA[E.categorias.length % PALETA.length], icone: ICONE_PADRAO[E.regras[k].cat] || 'outros' })
   }
 }
 

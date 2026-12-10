@@ -1,6 +1,7 @@
 /* Linguagem única dos gráficos. Toda regra visual mora aqui, para os gráficos falarem a mesma língua.
    Traço de 2,5px, cantos de 6px, 3px de respiro entre segmentos, um só marcador (círculo de raio 4,5
    com contorno da cor do fundo), referência tracejada em cinza e números em Inter Tight tabular. */
+import { iconeSvg } from './icones'
 export const G = { traco: 2.5, raio: 6, respiro: 3, marcador: 4.5, tracejado: '4 4' }
 
 export const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -34,12 +35,12 @@ export function barraComposicao(segs: Seg[], base?: number) {
 
 /* Mapa de áreas (C3), com divisão quadrada para os blocos não ficarem finos */
 export type Bloco = { id: string; rotulo: string; v: number; cor: string }
-function squarify(itens: Bloco[], x: number, y: number, w: number, h: number) {
-  const out: (Bloco & { x: number; y: number; w: number; h: number })[] = []
+function squarify<T extends Bloco>(itens: T[], x: number, y: number, w: number, h: number) {
+  const out: (T & { x: number; y: number; w: number; h: number })[] = []
   let resto = itens.slice()
-  const soma = (a: Bloco[]) => a.reduce((s, i) => s + i.v, 0)
+  const soma = (a: T[]) => a.reduce((s, i) => s + i.v, 0)
   let area = w * h, total = soma(resto)
-  const pior = (linha: Bloco[], lado: number) => { const s = soma(linha) * area / total; let m = 0; for (const i of linha) { const a = i.v * area / total; m = Math.max(m, (lado * lado * a) / (s * s), (s * s) / (lado * lado * a)) } return m }
+  const pior = (linha: T[], lado: number) => { const s = soma(linha) * area / total; let m = 0; for (const i of linha) { const a = i.v * area / total; m = Math.max(m, (lado * lado * a) / (s * s), (s * s) / (lado * lado * a)) } return m }
   while (resto.length) {
     const lado = Math.min(w, h); const linha = [resto[0]]; let i = 1
     while (i < resto.length && pior([...linha, resto[i]], lado) <= pior(linha, lado)) { linha.push(resto[i]); i++ }
@@ -50,15 +51,44 @@ function squarify(itens: Bloco[], x: number, y: number, w: number, h: number) {
   }
   return out
 }
-export function mapaDeAreas(el: HTMLElement, itens: Bloco[], ativo: string | null) {
+export function mapaDeAreas(el: HTMLElement, itens: (Bloco & { icone?: string; texto: string })[], ativo: string | null) {
   figura(el, (W, H) => squarify(itens.filter((i) => i.v > 0), 0, 0, W, H).map((b) => {
     const r = G.respiro / 2, w = Math.max(0, b.w - G.respiro), h = Math.max(0, b.h - G.respiro)
-    const largura = b.rotulo.length * 7.6 + 20, cabeNome = w > largura && h > 26, cabe = cabeNome && h > 46 && w > 84
-    return `<g class="bloco${ativo && ativo !== b.id ? ' apagado' : ''}" data-bloco="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.rotulo + ' ' + brl(b.v))}">
-      <rect x="${b.x + r}" y="${b.y + r}" width="${w}" height="${h}" rx="${G.raio}" fill="${b.cor}"/>
-      ${cabeNome ? `<text x="${b.x + r + 10}" y="${b.y + r + 20}" class="rot-bloco">${esc(b.rotulo)}</text>` : ''}
-      ${cabe ? `<text x="${b.x + r + 10}" y="${b.y + r + 38}" class="val-bloco">${brl(b.v)}</text>` : ''}</g>`
+    const it = b
+    const larg = (t: string, px: number) => t.length * px * 0.56 + 20
+    const val = brl(b.v)
+    const cabeIco = w >= 34 && h >= 34
+    const cabeNome = w >= larg(b.rotulo, 13) && h >= 58, cabeVal = w >= larg(val, 13) && h >= (cabeNome ? 76 : 58)
+    const x0 = b.x + r + 10, y0 = b.y + r + 10
+    return `<g class="bloco${ativo && ativo !== b.id ? ' apagado' : ''}" data-bloco="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.rotulo + ' ' + val)}">
+      <rect x="${b.x + r}" y="${b.y + r}" width="${w}" height="${h}" rx="${G.raio + 4}" fill="${b.cor}"/>
+      ${cabeIco ? iconeSvg(it.icone, x0 - 1, y0 - 1, 16, it.texto) : ''}
+      ${cabeNome ? `<text x="${x0}" y="${y0 + 34}" class="rot-bloco" style="fill:${it.texto}">${esc(b.rotulo)}</text>` : ''}
+      ${cabeVal ? `<text x="${x0}" y="${y0 + (cabeNome ? 52 : 34)}" class="val-bloco" style="fill:${it.texto}">${val}</text>` : ''}</g>`
   }).join(''))
+}
+
+/* Barras do dia a dia, empilhando fixo e variável, com a média do mês tracejada */
+export function barrasDiarias(el: HTMLElement, dias: { fixo: number; variavel: number }[], ateDia: number | undefined, sel: number | null) {
+  figura(el, (W, H) => {
+    const base = 24, topo = 10, n = dias.length, bw = W / n, gap = Math.max(1.5, bw * 0.22)
+    const tot = dias.map((d) => d.fixo + d.variavel), max = Math.max(...tot, 1)
+    const usados = tot.slice(0, ateDia ?? n), media = usados.reduce((a, b) => a + b, 0) / (usados.length || 1)
+    const Y = (v: number) => (v / max) * (H - topo - base)
+    let o = `<line x1="0" x2="${W}" y1="${H - base}" y2="${H - base}" class="eixo"/>`
+    dias.forEach((d, i) => {
+      const x = i * bw + gap / 2, w = bw - gap, hv = Y(d.variavel), hf = Y(d.fixo), rr = Math.min(4, w / 2)
+      const apagado = sel != null && sel !== i ? ' apagado' : ''
+      o += `<g class="dia${apagado}" data-dia="${i}"><rect x="${i * bw}" y="${topo}" width="${bw}" height="${H - base - topo}" fill="transparent"/>`
+      if (hv > 0) o += `<rect x="${x}" y="${H - base - hf - hv}" width="${w}" height="${Math.max(2, hv - (hf ? 1.5 : 0))}" rx="${rr}" fill="var(--variavel)"/>`
+      if (hf > 0) o += `<rect x="${x}" y="${H - base - hf}" width="${w}" height="${Math.max(2, hf)}" rx="${rr}" fill="var(--fixo)"/>`
+      if (!hv && !hf && (ateDia == null || i < ateDia)) o += `<rect x="${x}" y="${H - base - 2}" width="${w}" height="2" rx="1" fill="var(--linha)"/>`
+      o += `</g>`
+    })
+    o += `<line x1="0" x2="${W}" y1="${H - base - Y(media)}" y2="${H - base - Y(media)}" class="ref" stroke-dasharray="${G.tracejado}"/>`
+    for (const d of [1, 10, 20, n]) o += texto(Math.min(W - 4, Math.max(4, (d - 0.5) * bw)), H - 6, String(d), { a: d === 1 ? 'start' : d === n ? 'end' : 'middle', cls: 'suave' })
+    return o
+  })
 }
 
 /* Linha acumulada do mês (E1). Série principal com área, mês anterior e teto como referência */
@@ -88,9 +118,9 @@ export function linhaAcumulada(el: HTMLElement, atual: number[], anterior: numbe
 }
 
 /* Linha pequena por categoria (G2). Mesmo traço e mesmo marcador da linha acumulada */
-export function minilinha(valores: number[], cor: string, W = 132, H = 36) {
-  const max = Math.max(...valores, 1), min = Math.min(...valores, 0)
+export function minilinha(valores: number[], cor: string, W = 132, H = 40, pico = valores.indexOf(Math.max(...valores))) {
+  const max = Math.max(...valores, 1), min = 0
   const X = (i: number) => 7 + (i / Math.max(1, valores.length - 1)) * (W - 14), Y = (v: number) => H - 7 - ((v - min) / (max - min || 1)) * (H - 14)
   const u = valores.length - 1
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${valores.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${cor}" stroke-width="${G.traco}" stroke-linejoin="round" stroke-linecap="round"/>${marcador(X(u), Y(valores[u]), cor)}</svg>`
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${H - 7}" y2="${H - 7}" class="eixo"/><polyline points="${valores.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${cor}" stroke-width="${G.traco}" stroke-linejoin="round" stroke-linecap="round"/>${pico !== u ? `<circle cx="${X(u)}" cy="${Y(valores[u])}" r="2.5" fill="${cor}"/>` : ''}${marcador(X(pico), Y(valores[pico]), cor)}</svg>`
 }
