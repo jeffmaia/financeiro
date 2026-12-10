@@ -7,7 +7,7 @@ export type Importacao = {
 /* Transação já unificada, de cartão ou conta, com identificador estável */
 export type Tx = TxBruta & { id: string; fonte: string; fonteNome: string; auto?: string }
 export type Parte = { nome: string; cat: string; v: number }
-export type Ajuste = { nota?: string; partes?: Parte[] }
+export type Ajuste = { nota?: string; partes?: Parte[]; resto?: { nome?: string; cat?: string } }
 export type Regra = { cat: string; src: 'auto' | 'voce'; nome: string; fixa?: boolean; apelido?: string }
 export type Categoria = { nome: string; cor: string; icone?: string; fixa?: boolean; teto?: number }
 export type Cartao = { id: string; name: string; fech: number; venc: number }
@@ -20,5 +20,7 @@ export type Estado = {
   parcial: Record<string, { v: number; due: string }>
   naoRenda: Record<string, boolean>
   somarPlanejado?: boolean
+  exemplo?: boolean
+  atualizadoEm?: string
   imports: Record<string, Importacao>
 }

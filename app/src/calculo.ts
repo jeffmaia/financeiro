@@ -27,16 +27,17 @@ const extratos = () => Object.values(E.imports).filter((i) => i.kind === 'conta'
 export const mesesDisponiveis = () => [...new Set([...faturas().map(competencia), ...extratos().map((i) => i.month!)])].sort()
 
 /* Pedaços de um mês, já com as divisões que o Jeff fez. Cada pedaço tem categoria própria */
-export type Pedaco = { tx: Tx; nome: string; cat: string; v: number; fixa: boolean; parte?: boolean }
+export type Pedaco = { tx: Tx; nome: string; cat: string; v: number; fixa: boolean; parte?: boolean; idx?: number }
 export function transacoesDoMes(m: string): Tx[] {
   return [...faturas().filter((i) => competencia(i) === m).flatMap(transacoes), ...extratos().flatMap(transacoes).filter((t) => t.date.slice(0, 7) === m)]
 }
+/* idx é a posição da parte na divisão, e -1 é o restante */
 export function pedacos(t: Tx): Pedaco[] {
-  const cat = categoriaDe(t)
-  const partes = E.ajustes[t.id]?.partes?.filter((p) => p.v) || []
+  const cat = categoriaDe(t), aj = E.ajustes[t.id]
+  const partes = (aj?.partes || []).map((p, idx) => ({ ...p, idx })).filter((p) => p.v)
   if (!partes.length) return [{ tx: t, nome: nomeDe(t), cat, v: t.amount, fixa: ehFixa(t, cat) }]
-  const resto = t.amount - partes.reduce((s, p) => s + p.v, 0)
-  return [...partes.map((p) => ({ tx: t, nome: p.nome || nomeDe(t), cat: p.cat, v: p.v, fixa: ehFixa(t, p.cat), parte: true })), ...(Math.abs(resto) >= 0.01 ? [{ tx: t, nome: nomeDe(t), cat, v: resto, fixa: ehFixa(t, cat), parte: true }] : [])]
+  const resto = t.amount - partes.reduce((s, p) => s + p.v, 0), rc = aj?.resto?.cat || cat
+  return [...partes.map((p) => ({ tx: t, nome: p.nome || nomeDe(t), cat: p.cat, v: p.v, fixa: ehFixa(t, p.cat), parte: true, idx: p.idx })), ...(Math.abs(resto) >= 0.01 ? [{ tx: t, nome: aj?.resto?.nome || nomeDe(t), cat: rc, v: resto, fixa: ehFixa(t, rc), parte: true, idx: -1 }] : [])]
 }
 export const pedacosDoMes = (m: string) => transacoesDoMes(m).flatMap(pedacos)
 export type Grupo = { cat: string; v: number; fixo: number; itens: Pedaco[] }
@@ -107,7 +108,7 @@ export function fixas(): Fixa[] {
 const fixasDe = (fonte: string) => fixas().filter((f) => f.fonte === fonte).reduce((s, f) => s + f.v, 0)
 
 /* Quanto cada cartão cobra num mês: fatura fechada, senão o parcial digitado, senão parcelas e fixas previstas */
-export type Cobranca = { c: Cartao; v: number; como: 'fechada' | 'aberta' | 'prevista'; vence: Date; aberta?: boolean; previsto: number }
+export type Cobranca = { c: Cartao; v: number; como: 'fechada' | 'aberta' | 'prevista'; vence: Date; aberta?: boolean; previsto: number; digitado?: number }
 export function cobrancaDoCartao(c: Cartao, mes: Date, hoje: Date): Cobranca {
   const cy = ciclo(c, hoje)
   const fechada = faturas().find((i) => i.card === c.id && ym(pd(i.due!)) === ym(mes) && pd(i.due!) >= new Date(hoje.getFullYear(), hoje.getMonth(), 1))
@@ -117,7 +118,8 @@ export function cobrancaDoCartao(c: Cartao, mes: Date, hoje: Date): Cobranca {
     const previsto = parcelasPara(c.id, cy.vence) + fixasCartao
     const p = E.parcial[c.id]
     const digitado = p && p.due === iso(cy.vence) ? p.v : null
-    return { c, v: digitado ?? previsto, como: digitado != null ? 'aberta' : 'prevista', vence: cy.vence, aberta: true, previsto }
+    /* O digitado só pesa quando passa do previsto. Abaixo disso as parcelas e fixas ainda vão entrar na fatura */
+    return { c, v: digitado != null ? Math.max(digitado, previsto) : previsto, como: digitado != null ? 'aberta' : 'prevista', vence: cy.vence, aberta: true, previsto, digitado: digitado ?? undefined }
   }
   const vence = new Date(mes.getFullYear(), mes.getMonth(), c.venc)
   const previsto = parcelasPara(c.id, vence) + fixasCartao
@@ -143,7 +145,7 @@ export function diaADia(m: string) {
 }
 
 /* Compras parceladas que ainda têm parcelas pela frente, pela última fatura de cada cartão */
-export type Parcelado = { nome: string; cartao: string; cartaoId: string; parcela: number; de: number; valor: number; faltam: number; restante: number; termina: string; cat: string }
+export type Parcelado = { venc: string; nome: string; cartao: string; cartaoId: string; parcela: number; de: number; valor: number; faltam: number; restante: number; termina: string; cat: string }
 export function parcelados(): Parcelado[] {
   const out: Parcelado[] = []
   for (const c of E.cartoes) {
@@ -154,7 +156,7 @@ export function parcelados(): Parcelado[] {
       if (!t.pof || t.pn >= t.pof) continue
       const faltam = t.pof - t.pn
       const fim = new Date(v.getFullYear(), v.getMonth() + faltam, 1)
-      out.push({ nome: nomeDe(t).replace(/\s-\sParcela.*$/i, '').replace(/ Parcela \d+\/\d+$/i, ''), cartao: c.name, cartaoId: c.id, parcela: t.pn, de: t.pof, valor: t.amount, faltam, restante: t.amount * faltam, termina: iso(fim).slice(0, 7), cat: categoriaDe(t) })
+      out.push({ venc: imp.due!.slice(0, 7), nome: nomeDe(t).replace(/\s-\sParcela.*$/i, '').replace(/ Parcela \d+\/\d+$/i, ''), cartao: c.name, cartaoId: c.id, parcela: t.pn, de: t.pof, valor: t.amount, faltam, restante: t.amount * faltam, termina: iso(fim).slice(0, 7), cat: categoriaDe(t) })
     }
   }
   return out.sort((a, b) => (a.termina < b.termina ? 1 : -1))
@@ -164,18 +166,39 @@ export function parcelasPorMes(lista: Parcelado[], meses = 12) {
   const hoje = new Date(), base = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)
   return Array.from({ length: meses }, (_, i) => {
     const m = new Date(base.getFullYear(), base.getMonth() + i, 1), k = iso(m).slice(0, 7)
-    return { mes: k, v: lista.filter((p) => p.termina >= k).reduce((s, p) => s + p.valor, 0) }
+    const itens = lista.map((p) => ({ p, n: p.parcela + ym(pd(k + '-01')) - ym(pd(p.venc + '-01')) })).filter((x) => x.n > x.p.parcela && x.n <= x.p.de)
+    return { mes: k, v: itens.reduce((s, x) => s + x.p.valor, 0), itens }
   })
 }
 
 /* Variável planejado ainda por gastar no mês que vem, para somar ao comprometido quando ligado */
-export function planejadoRestante(previstoCartoes: number, digitado: number) {
+export function planejadoRestante(cartoes: Cobranca[]) {
   /* O teto de cada categoria já inclui as fixas e as parcelas dela, que entram no comprometido por outro caminho */
   const fx = fixas(), pc = parcelados()
   const tetoVar = E.categorias.filter((c) => c.teto && !c.fixa && c.nome !== NAO).reduce((s, c) => {
     const ja = fx.filter((f) => f.cat === c.nome).reduce((a, f) => a + f.v, 0) + pc.filter((p) => p.cat === c.nome).reduce((a, p) => a + p.valor, 0)
     return s + Math.max(0, (c.teto || 0) - ja)
   }, 0)
-  const jaLancado = Math.max(0, digitado - previstoCartoes)
+  /* O que foi digitado acima do previsto já é gasto variável, então sai do planejado */
+  const jaLancado = cartoes.reduce((s, x) => s + Math.max(0, (x.digitado ?? 0) - x.previsto), 0)
   return { tetoVar, jaLancado, restante: Math.max(0, tetoVar - jaLancado) }
+}
+
+/* Histórico de uma categoria para planejar o teto. Mês passado é o último mês com dados */
+export function historico(cat: string) {
+  const ms = mesesDisponiveis().slice(-6)
+  const vals = ms.map((m) => porCategoria(m).find((g) => g.cat === cat)?.v || 0)
+  return { ultimo: vals[vals.length - 1] || 0, media: vals.reduce((a, b) => a + b, 0) / (vals.length || 1), mesUltimo: ms[ms.length - 1] }
+}
+
+/* Parcelas que entraram nas últimas faturas, compras novas e antigas juntas */
+export function parcelasNaFatura(cartaoId?: string) {
+  let v = 0, due = ''
+  for (const c of E.cartoes) {
+    if (cartaoId && c.id !== cartaoId) continue
+    const imp = ultimaFatura(c.id); if (!imp) continue
+    v += imp.tx.filter((t) => t.pof).reduce((s, t) => s + t.amount, 0)
+    if (imp.due! > due) due = imp.due!
+  }
+  return { v, mes: due.slice(0, 7) }
 }

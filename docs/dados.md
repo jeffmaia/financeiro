@@ -16,3 +16,7 @@
 - Tudo entra como variável. Fixa é marcada por estabelecimento ou por categoria inteira.
 - Uma transação pode ter observação e ser dividida em partes de categorias diferentes. O resto fica na categoria da transação.
 - A renda do mês é o que entrou na conta, menos o que foi desmarcado como não renda.
+
+## Cópia no repositório privado
+
+Os dados lidos e classificados ficam no aparelho e, com a cópia ligada na aba Alimentar, também no arquivo dados.json do repositório privado jeffmaia/financeiro-dados. A conexão usa uma chave fine grained do GitHub, só para esse repositório, com leitura e escrita em Contents, guardada apenas no aparelho. Cada mudança vira um commit, então o histórico guarda todas as versões. Ao abrir o app, se a cópia do GitHub for mais nova, ela substitui a do aparelho. Dados de exemplo nunca são enviados e saem sozinhos quando o primeiro arquivo de verdade é importado.

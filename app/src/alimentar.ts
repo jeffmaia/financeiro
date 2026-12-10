@@ -1,16 +1,17 @@
 /* Aba Alimentar. Onde se sobe arquivo, classifica, marca fixa, escreve observação e divide transação */
 import { carregarExemplo, E, importarArquivos, NAO, PALETA, salvar } from './estado'
-import { categoriaDe, corDe, ehFixa, fixas, iconeDe, mesesDisponiveis, nomeDe, nomeMes, renda, transacoesDoMes } from './calculo'
+import { categoriaDe, corDe, ehFixa, fixas, historico, iconeDe, mesesDisponiveis, nomeDe, nomeMes, renda, transacoesDoMes } from './calculo'
 import { brl, brl2, esc } from './graficos'
 import { icone, iconeAcao, ICONES } from './icones'
 import { chave, num } from './leitores'
-import { ligarSeletor, seletorDeMes, textoSobre, ui } from './comum'
+import { conectar, desconectar, estadoNuvem, sincronizar } from './nuvem'
+import { curto, ligarSeletor, mesesDoAno, seletorDeAno, textoSobre, ui } from './comum'
 import type { Tx } from './tipos'
 
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 const opcoes = (sel: string) => [...E.categorias.map((c) => c.nome), NAO].map((n) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')
 const bolinha = (cat: string, tam = 34) => `<span class="ico" style="width:${tam}px;height:${tam}px;background:${corDe(cat)};color:${textoSobre(corDe(cat))}">${icone(iconeDe(cat), Math.round(tam * 0.52))}</span>`
-let filtro = '', busca = '', armado: string | null = null, catAberta: number | null = null
+let msgImport = '', filtro = '', busca = '', armado: string | null = null, catAberta: number | null = null
 
 export function alimentar(raiz: HTMLElement) {
   const meses = mesesDisponiveis()
@@ -25,7 +26,7 @@ export function alimentar(raiz: HTMLElement) {
     <div class="grade dois">
       <div class="cartao"><h2>Importar arquivos</h2>
         <p class="sub">Fatura e extrato do Nubank em CSV, e a fatura do Mercado Pago em PDF. Os arquivos entram como vieram do banco.</p>
-        <label class="soltar" id="soltar"><b>Escolher arquivos</b><span class="sub">ou solte aqui no computador</span><input type="file" id="arquivos" accept=".csv,.pdf,.txt" multiple><span class="sub" id="msg-import"></span></label>
+        <label class="soltar" id="soltar"><b>Escolher arquivos</b><span class="sub">ou solte aqui no computador</span><input type="file" id="arquivos" accept=".csv,.pdf,.txt" multiple><span class="sub" id="msg-import">${esc(msgImport)}</span></label>
       </div>
       <div class="cartao"><h2>Renda de ${R.mes ? nomeMes(R.mes) : ''}</h2><p class="sub">O que entrou na conta. Desmarque o que não é renda, como resgate da caixinha.</p>
         ${R.itens.map((i) => `<label class="marcar"><input type="checkbox" data-renda="${esc(i.k)}" ${E.naoRenda[i.k] ? '' : 'checked'}><span>${esc(i.desc)}${i.n > 1 ? ` (${i.n} vezes)` : ''}</span><b>${brl2(i.v)}</b></label>`).join('') || '<p class="sub">Importe um extrato da conta.</p>'}
@@ -35,7 +36,7 @@ export function alimentar(raiz: HTMLElement) {
   </section>
 
   <section class="faixa">
-    <div class="cabeca"><h2>Transações</h2>${m ? seletorDeMes(meses, m) : ''}</div>
+    <div class="cabeca"><h2>Transações</h2>${m ? seletorDeAno(meses, m) : ''}</div>${m ? mesesDoAno(meses, m) : ''}
     <div class="filtros"><select id="filtro" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option>${E.categorias.map((c) => `<option${c.nome === filtro ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}<option${filtro === NAO ? ' selected' : ''}>${NAO}</option></select>
       <input id="busca" type="search" placeholder="Buscar pelo nome" value="${esc(busca)}"><span class="sub">${lista.length} de ${todas.length}</span></div>
     <div class="cartao lista">${lista.map(linha).join('') || '<p class="sub vazio-lista">Nada com esse filtro.</p>'}</div>
@@ -46,18 +47,10 @@ export function alimentar(raiz: HTMLElement) {
       <div class="cartao"><h2>Despesas fixas</h2><p class="sub">Tudo entra como variável. Marque fixa numa transação ou numa categoria inteira. O valor vem do último arquivo.</p>
         ${fx.map((f) => `<div class="fixa">${bolinha(f.cat, 30)}<span><b>${esc(f.nome)}</b><small>dia ${f.dia}, ${esc(f.fonte)}${f.pelaCategoria ? `, pela categoria ${esc(f.cat)}` : ''}</small></span><span class="v">${brl2(f.v)}</span>
           <button class="x" ${f.pelaCategoria ? `data-tirar-cat="${esc(f.cat)}" title="Tirar a categoria ${esc(f.cat)} das fixas"` : `data-tirar="${esc(f.merchant)}" title="Deixar como variável"`} aria-label="Deixar ${esc(f.nome)} como variável">×</button></div>`).join('') || '<p class="sub">Nenhuma fixa marcada.</p>'}
-        <p class="total">Total <b>${brl2(fx.reduce((s, f) => s + f.v, 0))}</b> por mês</p>
+        <p class="total">Total por mês <b>${brl2(fx.reduce((s, f) => s + f.v, 0))}</b></p>
       </div>
-      <div class="cartao"><h2>Categorias e tetos</h2><p class="sub">O teto é o planejado do mês. Toque no ícone para trocar cor e ícone.</p>
-        <div class="cats">${E.categorias.map((c, i) => `<div class="cat${catAberta === i ? ' aberta' : ''}">
-          <button class="ico-btn" data-abrir-cat="${i}" aria-expanded="${catAberta === i}" aria-label="Trocar cor e ícone de ${esc(c.nome)}">${bolinha(c.nome, 36)}</button>
-          <input class="nome-cat" data-nome="${i}" value="${esc(c.nome)}" aria-label="Nome da categoria">
-          <button class="x" data-apagar="${i}" aria-label="Apagar ${esc(c.nome)}">${armado === 'cat' + i ? '✓' : '×'}</button>
-          <label class="interruptor"><input type="checkbox" role="switch" data-catfixa="${i}" ${c.fixa ? 'checked' : ''}><span>Fixa</span></label>
-          <div class="dinheiro pequeno"><b>R$</b><input data-teto="${i}" inputmode="decimal" value="${c.teto ? c.teto.toLocaleString('pt-BR') : ''}" placeholder="teto" aria-label="Teto de ${esc(c.nome)}"></div>
-          ${catAberta === i ? `<div class="paleta"><span class="rotulo">Cor</span><div class="cores">${PALETA.map((p) => `<button class="cor${p === c.cor ? ' on' : ''}" style="background:${p}" data-cor="${p}" aria-label="Cor ${p}" aria-pressed="${p === c.cor}"></button>`).join('')}</div>
-            <span class="rotulo">Ícone</span><div class="icones">${Object.keys(ICONES).map((n) => `<button class="${n === iconeDe(c.nome) ? 'on' : ''}" data-icone="${n}" aria-label="Ícone ${n}" aria-pressed="${n === iconeDe(c.nome)}">${icone(n, 20)}</button>`).join('')}</div></div>` : ''}
-        </div>`).join('')}</div>
+      <div class="cartao"><h2>Categorias e tetos</h2><p class="sub">Arraste a barra para planejar o mês. Os botões usam a média dos últimos seis meses ou o mês passado, e o risco na barra marca a média. Toque no ícone para trocar cor e ícone.</p>
+        <div class="cats">${E.categorias.map(linhaCategoria).join('')}</div>
         <form class="nova" id="nova-cat"><input id="nova-nome" placeholder="Nova categoria" required><button class="botao">Adicionar</button></form>
         ${armado?.startsWith('cat') ? '<p class="sub">Toque no ✓ para apagar. As transações dela vão para Outros.</p>' : ''}
       </div>
@@ -69,20 +62,24 @@ export function alimentar(raiz: HTMLElement) {
       <div class="cartao"><h2>Cartões</h2>
         <div class="cartoes">${E.cartoes.map((c, i) => `<div class="cartao-cfg"><b>${esc(c.name)}</b><label>Fecha dia<input data-c="${i}" data-k="fech" inputmode="numeric" value="${c.fech}"></label><label>Vence dia<input data-c="${i}" data-k="venc" inputmode="numeric" value="${c.venc}"></label></div>`).join('')}</div>
       </div>
-      <div class="cartao"><h2>Dados de exemplo</h2><p class="sub">Tudo aqui é inventado, nos mesmos formatos dos arquivos dos bancos. Seis meses com cenários diferentes, do mês folgado ao mês no vermelho.</p>
-        <button class="botao secundario" id="exemplo">${armado === 'exemplo' ? 'Confirmar, apaga o que mudou' : 'Voltar para os dados de exemplo'}</button></div>
+      ${cartaoNuvem()}
     </div>
+  </section>
   </section>`
 
   ligar(raiz, todas, meses)
+  raizFios = raiz; desenharFios(raiz); document.fonts?.ready.then(() => desenharFios(raiz))
 }
 
 function linha(t: Tx) {
   const d = new Date(+t.date.slice(0, 4), +t.date.slice(5, 7) - 1, +t.date.slice(8, 10))
   const cat = categoriaDe(t), aj = E.ajustes[t.id] || {}, fixa = ehFixa(t, cat), pelaCat = !!E.categorias.find((c) => c.nome === cat)?.fixa
-  const partes = aj.partes || [], resto = t.amount - partes.reduce((s, p) => s + (p.v || 0), 0)
+  const partes = aj.partes || [], resto = t.amount - partes.reduce((s, p) => s + (p.v || 0), 0), rc = aj.resto?.cat || cat
   const notando = ui.editando === t.id
-  return `<div class="tx" id="tx-${esc(t.id)}">
+  const valor = (v: number) => (v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+  const icoSel = (c: string, attr: string, rot: string) => `<label class="ico-sel" title="${esc(c)}" style="background:${corDe(c)};color:${textoSobre(corDe(c))}">${icone(iconeDe(c), 15)}<select ${attr} aria-label="${rot}">${opcoes(c)}</select></label>`
+  return `<div class="tx${partes.length ? ' dividida' : ''}" id="tx-${esc(t.id)}">
+    ${partes.length ? '<i class="fio" aria-hidden="true"></i>' : ''}
     <div class="tx-topo">${bolinha(cat)}<span class="nome"><b>${esc(nomeDe(t))}</b><small>${SEM[d.getDay()]} ${t.date.slice(8, 10)}/${t.date.slice(5, 7)}, ${esc(t.fonteNome)}${t.pof ? `, parcela ${t.pn} de ${t.pof}` : ''}</small></span><span class="v">${brl2(t.amount)}</span></div>
     <div class="acoes">
       <select data-cat="${esc(t.merchant)}" aria-label="Categoria de ${esc(nomeDe(t))}">${opcoes(cat)}</select>
@@ -92,21 +89,66 @@ function linha(t: Tx) {
     </div>
     ${notando ? `<div class="editor"><label class="campo"><span>Observação</span><textarea id="nota" rows="2" placeholder="Ex. presente de aniversário da mãe">${esc(aj.nota || '')}</textarea></label><div class="fim-editor"><button class="botao" id="salvar-nota">Salvar</button><button class="link" id="cancelar-nota">Cancelar</button></div></div>` : aj.nota ? `<p class="nota">${esc(aj.nota)}</p>` : ''}
     ${partes.length ? `<div class="subs">${partes.map((p, i) => `<div class="sub-tx">
-        ${bolinha(p.cat, 28)}
-        <input data-pn="${esc(t.id)}|${i}" value="${esc(p.nome)}" placeholder="O que foi" aria-label="O que foi">
-        <div class="dinheiro pequeno"><b>R$</b><input data-pv="${esc(t.id)}|${i}" inputmode="decimal" value="${p.v ? p.v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" aria-label="Valor da parte"></div>
-        <select data-pc="${esc(t.id)}|${i}" aria-label="Categoria da parte">${opcoes(p.cat)}</select>
+        ${icoSel(p.cat, `data-pc="${esc(t.id)}|${i}"`, 'Categoria da parte')}
+        <input class="sub-nome" data-pn="${esc(t.id)}|${i}" value="${esc(p.nome)}" placeholder="O que foi" aria-label="O que foi">
+        <div class="dinheiro pequeno"><b>R$</b><input data-pv="${esc(t.id)}|${i}" inputmode="decimal" value="${valor(p.v)}" placeholder="0,00" aria-label="Valor da parte"></div>
         <button class="x" data-px="${esc(t.id)}|${i}" aria-label="Juntar de volta">×</button></div>`).join('')}
-      <div class="sub-tx resto">${bolinha(cat, 28)}<span><b>Restante</b><small>fica em ${esc(cat)}</small></span><b class="v ${resto < 0 ? 'neg' : ''}">${brl2(resto)}</b></div>
-      ${resto < 0 ? '<p class="neg sub">As partes passam do valor da compra.</p>' : ''}</div>` : ''}
+      ${resto < 0 ? '<p class="neg sub">As partes passam do valor da compra.</p>' : ''}
+      <div class="sub-tx resto">
+        ${icoSel(rc, `data-rc="${esc(t.id)}"`, 'Categoria do restante')}
+        <input class="sub-nome" data-rn="${esc(t.id)}" value="${esc(aj.resto?.nome || '')}" placeholder="Restante" aria-label="Nome do restante">
+        <div class="dinheiro pequeno"><b>R$</b><input data-rv="${esc(t.id)}" inputmode="decimal" value="${valor(resto)}" aria-label="Valor do restante"></div>
+        <span class="x-vazio" aria-hidden="true"></span></div></div>` : ''}
   </div>`
 }
+
+/* Categoria com teto em barra. A barra vai até um pouco acima do maior valor entre teto, média e mês passado */
+function linhaCategoria(c: (typeof E.categorias)[0], i: number) {
+  const h = historico(c.nome), teto = c.teto || 0
+  const passo = Math.max(h.media, h.ultimo, teto) > 3000 ? 50 : 10
+  const max = Math.max(passo * 10, Math.ceil((Math.max(h.media, h.ultimo, teto) * 1.4) / passo / 5) * passo * 5)
+  const pct = (v: number) => Math.min(100, (v / max) * 100)
+  return `<div class="cat${catAberta === i ? ' aberta' : ''}" style="--c:${c.cor}">
+    <div class="cat-topo">
+      <button class="ico-btn" data-abrir-cat="${i}" aria-expanded="${catAberta === i}" aria-label="Trocar cor e ícone de ${esc(c.nome)}">${bolinha(c.nome, 36)}</button>
+      <input class="nome-cat" data-nome="${i}" value="${esc(c.nome)}" aria-label="Nome da categoria">
+      <label class="interruptor"><span>Fixa</span><input type="checkbox" role="switch" data-catfixa="${i}" ${c.fixa ? 'checked' : ''}></label>
+      <button class="x" data-apagar="${i}" aria-label="Apagar ${esc(c.nome)}">${armado === 'cat' + i ? '✓' : '×'}</button>
+    </div>
+    <div class="teto">
+      <div class="barra-teto" style="--p:${pct(teto)}%">
+        <input type="range" data-teto="${i}" min="0" max="${max}" step="${passo}" value="${teto}" aria-label="Teto de ${esc(c.nome)}">
+        ${h.media ? `<i class="marca-hist" style="left:${pct(h.media)}%" title="Média de 6 meses"></i>` : ''}
+      </div>
+      <b class="valor-teto" data-valor-teto="${i}">${teto ? brl(teto) : 'sem teto'}</b>
+    </div>
+    <div class="usar">
+      <button class="chip" data-usar="${i}" data-v="${Math.round(h.media / passo) * passo}" ${h.media ? '' : 'disabled'} title="Média dos últimos seis meses">Média <b>${brl(h.media)}</b></button>
+      <button class="chip" data-usar="${i}" data-v="${Math.round(h.ultimo / passo) * passo}" ${h.ultimo ? '' : 'disabled'} title="Mês passado">${h.mesUltimo ? curto(h.mesUltimo)[0].toUpperCase() + curto(h.mesUltimo).slice(1) : 'Mês passado'} <b>${brl(h.ultimo)}</b></button>
+      ${teto ? `<button class="link" data-usar="${i}" data-v="0">Tirar teto</button>` : ''}
+    </div>
+    ${catAberta === i ? `<div class="paleta"><span class="rotulo">Cor</span><div class="cores">${PALETA.map((p) => `<button class="cor${p === c.cor ? ' on' : ''}" style="background:${p}" data-cor="${p}" aria-label="Cor ${p}" aria-pressed="${p === c.cor}"></button>`).join('')}</div>
+      <span class="rotulo">Ícone</span><div class="icones">${Object.keys(ICONES).map((n) => `<button class="${n === iconeDe(c.nome) ? 'on' : ''}" data-icone="${n}" aria-label="Ícone ${n}" aria-pressed="${n === iconeDe(c.nome)}">${icone(n, 20)}</button>`).join('')}</div></div>` : ''}
+  </div>`
+}
+
+/* O fio sai do ícone da transação e desce até a última parte, passe o que passar no meio */
+function desenharFios(raiz: HTMLElement) {
+  raiz.querySelectorAll<HTMLElement>('.tx.dividida').forEach((tx) => {
+    const fio = tx.querySelector<HTMLElement>('.fio'), ico = tx.querySelector<HTMLElement>('.tx-topo .ico'), subs = tx.querySelectorAll<HTMLElement>('.sub-tx')
+    if (!fio || !ico || !subs.length) return
+    const b = tx.getBoundingClientRect(), i = ico.getBoundingClientRect(), u = subs[subs.length - 1].getBoundingClientRect()
+    fio.style.left = `${i.left - b.left + i.width / 2 - 1}px`; fio.style.top = `${i.bottom - b.top}px`; fio.style.height = `${Math.max(0, u.top + u.height / 2 - i.bottom)}px`
+  })
+}
+let raizFios: HTMLElement | null = null
+addEventListener('resize', () => raizFios && desenharFios(raizFios))
 
 function ligar(raiz: HTMLElement, todas: Tx[], meses: string[]) {
   const de = <T extends Element = HTMLElement>(s: string) => Array.from(raiz.querySelectorAll<T>(s) as NodeListOf<T>)
   const redesenhar = () => alimentar(raiz)
   const arquivos = raiz.querySelector<HTMLInputElement>('#arquivos')!, soltar = raiz.querySelector<HTMLElement>('#soltar')!
-  const importar = async (l: FileList | File[]) => { raiz.querySelector('#msg-import')!.textContent = 'Lendo…'; const msgs = await importarArquivos(l); const el = raiz.querySelector('#msg-import'); if (el) el.textContent = msgs.join('. ') + '.' }
+  const importar = async (l: FileList | File[]) => { raiz.querySelector('#msg-import')!.textContent = 'Lendo…'; msgImport = ''; const msgs = await importarArquivos(l); msgImport = msgs.join('. ') + '.'; redesenhar() }
   arquivos.onchange = () => arquivos.files && importar(arquivos.files)
   soltar.ondragover = (e) => { e.preventDefault(); soltar.classList.add('sobre') }
   soltar.ondragleave = () => soltar.classList.remove('sobre')
@@ -137,6 +179,14 @@ function ligar(raiz: HTMLElement, todas: Tx[], meses: string[]) {
   de<HTMLInputElement>('[data-pn]').forEach((el) => (el.onchange = () => { const { id, i, a } = parte(el.dataset.pn!); a.partes![i].nome = el.value.trim(); guardarAjuste(id, a); salvar() }))
   de<HTMLInputElement>('[data-pv]').forEach((el) => (el.onchange = () => { const { id, i, a } = parte(el.dataset.pv!); a.partes![i].v = Math.max(0, num(el.value)); guardarAjuste(id, a); salvar() }))
   de<HTMLSelectElement>('[data-pc]').forEach((el) => (el.onchange = () => { const { id, i, a } = parte(el.dataset.pc!); a.partes![i].cat = el.value; guardarAjuste(id, a); salvar() }))
+  /* Restante. Nome e categoria ficam guardados; mudar o valor recalcula a última parte */
+  de<HTMLSelectElement>('[data-rc]').forEach((el) => (el.onchange = () => { const a = E.ajustes[el.dataset.rc!]; a.resto = { ...(a.resto || {}), cat: el.value }; salvar() }))
+  de<HTMLInputElement>('[data-rn]').forEach((el) => (el.onchange = () => { const a = E.ajustes[el.dataset.rn!]; a.resto = { ...(a.resto || {}), nome: el.value.trim() || undefined }; salvar() }))
+  de<HTMLInputElement>('[data-rv]').forEach((el) => (el.onchange = () => {
+    const id = el.dataset.rv!, a = E.ajustes[id], t = todas.find((x) => x.id === id)!, ps = a.partes!
+    const outras = ps.slice(0, -1).reduce((s, p) => s + (p.v || 0), 0)
+    ps[ps.length - 1].v = Math.max(0, +(t.amount - outras - Math.max(0, num(el.value))).toFixed(2)); salvar()
+  }))
   de<HTMLButtonElement>('[data-px]').forEach((el) => (el.onclick = () => { const { id, i, a } = parte(el.dataset.px!); a.partes!.splice(i, 1); guardarAjuste(id, a); salvar() }))
 
   /* Fixas. Tirar uma fixa de transação volta ela para variável; tirar uma da categoria desmarca a categoria */
@@ -148,7 +198,12 @@ function ligar(raiz: HTMLElement, todas: Tx[], meses: string[]) {
   de<HTMLButtonElement>('[data-cor]').forEach((bt) => (bt.onclick = () => { E.categorias[catAberta!].cor = bt.dataset.cor!; salvar() }))
   de<HTMLButtonElement>('[data-icone]').forEach((bt) => (bt.onclick = () => { E.categorias[catAberta!].icone = bt.dataset.icone!; salvar() }))
   de<HTMLInputElement>('[data-catfixa]').forEach((cb) => (cb.onchange = () => { E.categorias[+cb.dataset.catfixa!].fixa = cb.checked; salvar() }))
-  de<HTMLInputElement>('[data-teto]').forEach((el) => (el.onchange = () => { const v = num(el.value); E.categorias[+el.dataset.teto!].teto = v > 0 ? v : undefined; salvar() }))
+  de<HTMLInputElement>('[data-teto]').forEach((el) => {
+    const i = +el.dataset.teto!, rot = raiz.querySelector<HTMLElement>(`[data-valor-teto="${i}"]`)!
+    el.oninput = () => { const v = +el.value; rot.textContent = v ? brl(v) : 'sem teto'; el.parentElement!.style.setProperty('--p', `${(v / +el.max) * 100}%`) }
+    el.onchange = () => { const v = +el.value; E.categorias[i].teto = v > 0 ? v : undefined; salvar() }
+  })
+  de<HTMLButtonElement>('[data-usar]').forEach((bt) => (bt.onclick = () => { const v = +bt.dataset.v!; E.categorias[+bt.dataset.usar!].teto = v > 0 ? v : undefined; salvar() }))
   de<HTMLInputElement>('[data-nome]').forEach((el) => (el.onchange = () => { const c = E.categorias[+el.dataset.nome!], novo = el.value.trim(); if (!novo || E.categorias.some((x) => x !== c && x.nome === novo)) { el.value = c.nome; return } trocarCategoria(c.nome, novo); c.nome = novo; salvar() }))
   de<HTMLButtonElement>('[data-apagar]').forEach((bt) => (bt.onclick = () => {
     const i = +bt.dataset.apagar!
@@ -162,7 +217,36 @@ function ligar(raiz: HTMLElement, todas: Tx[], meses: string[]) {
     E.categorias.push({ nome: n, cor: PALETA[E.categorias.length % PALETA.length], icone: 'outros' }); catAberta = E.categorias.length - 1; salvar()
   }
   de<HTMLInputElement>('[data-c]').forEach((el) => (el.onchange = () => { E.cartoes[+el.dataset.c!][el.dataset.k as 'fech' | 'venc'] = Math.min(28, Math.max(1, parseInt(el.value) || 1)); salvar() }))
-  raiz.querySelector<HTMLButtonElement>('#exemplo')!.onclick = async () => { if (armado !== 'exemplo') { armado = 'exemplo'; redesenhar(); return } armado = null; await carregarExemplo() }
+  raiz.querySelector<HTMLButtonElement>('#exemplo')?.addEventListener('click', async () => { if (armado !== 'exemplo') { armado = 'exemplo'; redesenhar(); return } armado = null; await carregarExemplo() })
+  raiz.querySelector<HTMLFormElement>('#nuvem-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault(); const bt = (e.target as HTMLFormElement).querySelector('button')!; bt.disabled = true; bt.textContent = 'Conectando'
+    try { await conectar(raiz.querySelector<HTMLInputElement>('#nuvem-repo')!.value, raiz.querySelector<HTMLInputElement>('#nuvem-chave')!.value); msgNuvem = '' } catch (er) { msgNuvem = (er as Error).message }
+    redesenhar()
+  })
+  raiz.querySelector<HTMLButtonElement>('#nuvem-agora')?.addEventListener('click', () => sincronizar('sincroniza pelo botão'))
+  raiz.querySelector<HTMLButtonElement>('#nuvem-sair')?.addEventListener('click', () => { if (armado !== 'nuvem') { armado = 'nuvem'; redesenhar(); return } armado = null; desconectar() })
+}
+
+/* Cópia no repositório privado. A chave fica só neste aparelho */
+let msgNuvem = ''
+function cartaoNuvem() {
+  const n = estadoNuvem()
+  const quando = n.ultimaEm ? new Date(n.ultimaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+  const exemplo = E.exemplo ? `<p class="sub">Os dados de hoje são de exemplo, inventados nos formatos dos bancos. Eles nunca vão para o GitHub e saem sozinhos quando você importar o primeiro arquivo seu.</p>` : ''
+  if (n.ligada) return `<div class="cartao nuvem"><h2>Cópia no GitHub</h2>
+    <p class="estado-nuvem ${n.erro ? 'neg' : 'pos'}"><b>${n.erro ? 'Com problema' : n.pendente ? 'Enviando' : 'Ligada'}</b> em ${esc(n.repo)}${quando && !n.erro ? `, última cópia em ${quando}` : ''}</p>
+    ${n.erro ? `<p class="sub neg">${esc(n.erro)}</p>` : ''}${exemplo}
+    <p class="sub">Cada mudança vira uma versão do arquivo dados.json, então nada se perde. Em outro aparelho, conecte com a mesma chave para ver os mesmos dados.</p>
+    <div class="fim-editor"><button class="botao secundario" id="nuvem-agora">Sincronizar agora</button><button class="link" id="nuvem-sair">${armado === 'nuvem' ? 'Confirmar, tirar a chave deste aparelho' : 'Desconectar'}</button></div></div>`
+  return `<div class="cartao nuvem"><h2>Cópia no GitHub</h2>
+    <p class="sub">Guarda os arquivos lidos, as categorias, tetos, notas e divisões num repositório privado. Crie uma chave em GitHub, Settings, Developer settings, Fine grained tokens, só para o repositório de dados, com permissão de leitura e escrita em Contents.</p>
+    <form id="nuvem-form" class="campos">
+      <label class="campo"><span>Repositório</span><input id="nuvem-repo" class="texto" value="jeffmaia/financeiro-dados" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+      <label class="campo"><span>Chave</span><input id="nuvem-chave" class="texto" type="password" placeholder="github_pat_" autocomplete="off" required></label>
+      <button class="botao">Conectar</button>
+    </form>
+    ${msgNuvem ? `<p class="sub neg">${esc(msgNuvem)}</p>` : ''}${exemplo}
+    ${E.exemplo ? '' : `<button class="link" id="exemplo">${armado === 'exemplo' ? 'Confirmar, apaga o que está no aparelho' : 'Voltar para os dados de exemplo'}</button>`}</div>`
 }
 
 function guardarAjuste(id: string, a: { nota?: string; partes?: { nome: string; cat: string; v: number }[] }) {

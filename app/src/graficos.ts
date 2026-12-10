@@ -91,7 +91,7 @@ export function barrasDiarias(el: HTMLElement, dias: { fixo: number; variavel: n
   })
 }
 
-/* Linha acumulada do mês (E1). Série principal com área, mês anterior e teto como referência */
+/* Linha acumulada do mês (E1). Série principal com área, mês anterior em cinza e o planejado tracejado */
 export function linhaAcumulada(el: HTMLElement, atual: number[], anterior: number[] | null, teto: number | null, rotAtual: string, rotAnterior: string, ateDia?: number) {
   figura(el, (W, H) => {
     const esq = 4, dir = W < 520 ? 92 : 112, topo = 18, base = 28
@@ -104,8 +104,8 @@ export function linhaAcumulada(el: HTMLElement, atual: number[], anterior: numbe
     for (const d of [1, 10, 20, dias]) o += texto(X(d - 1), H - 6, `dia ${d}`, { a: d === 1 ? 'start' : d === dias ? 'end' : 'middle', cls: 'suave' })
     /* Rótulos à direita, afastados uns dos outros para nunca se sobreporem */
     const rot: { y: number; t: string; cls: string }[] = []
-    if (teto) { o += `<line x1="${esq}" x2="${W - dir}" y1="${Y(teto)}" y2="${Y(teto)}" class="ref" stroke-dasharray="${G.tracejado}"/>`; rot.push({ y: Y(teto), t: `teto ${brl(teto)}`, cls: 'suave' }) }
-    if (anterior) { const u = anterior.length - 1; o += `<path d="${caminho(anterior)}" class="serie-ref" stroke-dasharray="${G.tracejado}"/>` + marcador(X(u), Y(anterior[u]), 'var(--suave)'); rot.push({ y: Y(anterior[u]), t: `${rotAnterior} ${brl(anterior[u])}`, cls: 'suave' }) }
+    if (teto) { o += `<line x1="${esq}" x2="${W - dir}" y1="${Y(teto)}" y2="${Y(teto)}" class="ref" stroke-dasharray="${G.tracejado}"/>`; rot.push({ y: Y(teto), t: 'planejado', cls: 'suave' }) }
+    if (anterior) { const u = anterior.length - 1; o += `<path d="${caminho(anterior)}" class="serie-ref"/>` + marcador(X(u), Y(anterior[u]), 'var(--suave)'); rot.push({ y: Y(anterior[u]), t: `${rotAnterior} ${brl(anterior[u])}`, cls: 'suave' }) }
     const ult = cur.length - 1
     o += `<path d="${caminho(cur)}L${X(ult)},${Y(0)}L${X(0)},${Y(0)}Z" class="area"/><path d="${caminho(cur)}" class="serie"/>` + marcador(X(ult), Y(cur[ult]), 'var(--destaque)')
     if (!ateDia) rot.push({ y: Y(cur[ult]), t: `${rotAtual} ${brl(cur[ult])}`, cls: 'forte' })

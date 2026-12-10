@@ -1,4 +1,4 @@
-/* Estado do app guardado no aparelho. Por enquanto tudo vem dos arquivos de exemplo em public/demo */
+/* Estado do app guardado no aparelho, com cópia opcional num repositório privado do GitHub (nuvem.ts) */
 import type { Estado, Importacao, Tx } from './tipos'
 import { ICONE_PADRAO } from './icones'
 import { categoriaSugerida, chave, lerExtratoNubank, lerFaturaMercadoPago, lerFaturaNubank, tipoDoArquivo } from './leitores'
@@ -23,9 +23,12 @@ function carregar(): Estado {
   try { const t = localStorage.getItem(CHAVE); if (t) { const v = JSON.parse(t); if (v.versao === 2) return { ...estadoVazio(), ...v } } } catch { /* sem armazenamento */ }
   return estadoVazio()
 }
+/* Troca o estado inteiro, usado quando a cópia do GitHub é mais nova que a do aparelho */
+export function substituir(novo: Estado) { E = { ...estadoVazio(), ...novo }; salvar(false) }
 const ouvintes: (() => void)[] = []
 export const aoMudar = (f: () => void) => ouvintes.push(f)
-export function salvar() {
+export function salvar(tocar = true) {
+  if (tocar) E.atualizadoEm = new Date().toISOString()
   try { localStorage.setItem(CHAVE, JSON.stringify(E)) } catch { /* sem armazenamento */ }
   ouvintes.forEach((f) => f())
 }
@@ -106,6 +109,8 @@ export async function linhasDoPdf(arquivo: File): Promise<string[]> {
 
 export async function importarArquivos(lista: FileList | File[]): Promise<string[]> {
   const msgs: string[] = []
+  /* O primeiro arquivo de verdade tira os dados de exemplo. Categorias, cores, tetos e cartões ficam */
+  if (E.exemplo) { const { categorias, cartoes } = E; E = { ...estadoVazio(), categorias, cartoes }; msgs.push('Os dados de exemplo saíram') }
   for (const f of Array.from(lista)) {
     try {
       if (/\.pdf$/i.test(f.name)) {
@@ -136,5 +141,6 @@ export async function carregarExemplo() {
   const tetos: Record<string, number> = { Casa: 4300, Mercado: 1500, Delivery: 450, 'Saídas e lazer': 1200, Transporte: 500, Saúde: 900, Pet: 300, Compras: 700, Viagem: 1000, Assinaturas: 460, 'Contas e serviços': 230 }
   E.categorias.forEach((c) => { if (tetos[c.nome]) c.teto = tetos[c.nome] })
   for (const k of Object.keys(E.imports)) if (E.imports[k].kind === 'conta') E.imports[k].tx.forEach((t) => { if (t.amount > 0 && /rdb|resgate/i.test(t.desc || '')) E.naoRenda[chave(t.desc || '')] = true })
+  E.exemplo = true
   salvar()
 }
