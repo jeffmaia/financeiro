@@ -343,7 +343,7 @@ body.com-folha{overflow:hidden}
 .tx-folha:last-child{border-bottom:0}
 .tx-folha .nome b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx-folha .v{font-weight:600}
-.tx-folha select{display:none;font-size:16px;min-height:34px;padding:4px 28px 4px 12px;border-radius:99px;justify-self:start;max-width:100%}
+
 .nota-curta{font-style:italic}
 
 /* Telas maiores */
