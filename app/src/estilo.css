@@ -471,3 +471,11 @@ body.com-folha{overflow:hidden}
 /* Sem zoom. Toque duplo não amplia e todo campo tem 16px ou mais, para o iPhone não aproximar ao focar */
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,select,textarea{font-size:max(16px,1em)}
+
+/* No celular o menu some ao descer a página e volta ao subir. A faixa do mês continua fixa */
+@media (max-width:759px){
+  .barra{transition:transform .25s ease}
+  .barra-dentro{transition:opacity .2s}
+  .barra.recolhida{transform:translateY(calc(-1 * var(--alt-menu,56px)))}
+  .barra.recolhida .barra-dentro{opacity:0;pointer-events:none}
+}

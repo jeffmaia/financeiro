@@ -41,3 +41,24 @@ else { desenhar(); ligarNuvem() }
 
 /* O Safari do iPhone ignora user-scalable no gesto de pinça, então o gesto é barrado aqui */
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
+
+/* Menu que se recolhe no celular. Some ao descer, volta ao subir ou perto do topo */
+{
+  const barra = document.querySelector<HTMLElement>('header.barra')!, menu = barra.querySelector<HTMLElement>('.barra-dentro')!
+  const celular = matchMedia('(max-width:759px)')
+  let ultimo = scrollY, pendente = false
+  const medir = () => barra.style.setProperty('--alt-menu', `${menu.offsetHeight}px`)
+  medir(); addEventListener('resize', medir)
+  addEventListener('scroll', () => {
+    if (pendente) return
+    pendente = true
+    requestAnimationFrame(() => {
+      pendente = false
+      const y = scrollY, d = y - ultimo
+      if (!celular.matches || document.body.classList.contains('com-folha') || y < menu.offsetHeight + 20) barra.classList.remove('recolhida')
+      else if (d > 6) barra.classList.add('recolhida')
+      else if (d < -6) barra.classList.remove('recolhida')
+      if (Math.abs(d) > 6 || y < 20) ultimo = y
+    })
+  }, { passive: true })
+}
