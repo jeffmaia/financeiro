@@ -432,3 +432,38 @@ body.com-folha{overflow:hidden}
 @media (max-width:759px){.tx-topo .nome small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .folha:focus{outline:none}
 .renda-cab h2{font-size:19px}
+
+/* Transação na lista só para ler. Tocar abre a folha da transação */
+.tx-abrir{all:unset;box-sizing:border-box;cursor:pointer;min-width:0;display:block}
+.tx-abrir:focus-visible{outline:2px solid var(--destaque);outline-offset:4px;border-radius:6px}
+.tx-abrir small{display:block}
+.tx [data-abrir]{cursor:pointer}
+.sub-tx.ler{padding:4px 12px 4px 6px;gap:10px;min-height:36px}
+.sub-nome-ler{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub-tx.ler .v{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:759px){
+  .tx-topo{grid-template-areas:"i n v"}
+  .tx-topo>.acoes{display:none}
+  .nota{margin-left:46px}
+}
+
+/* Folha da transação. Cabeçalho baixo e fixo para sobrar espaço com o teclado aberto */
+.tx-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding-top:2px;padding-bottom:12px;border-bottom:.5px solid var(--linha);margin-bottom:14px}
+.tx-cab .nome b{display:block;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-cab .nome small{display:block;color:var(--suave);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-cab .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.tx-fv{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tx-fv .segmento button{min-width:84px}
+.tx-fv .sub{margin:0;font-size:12.5px}
+.tx-nota{margin-bottom:18px}
+.tx-nota textarea{resize:none;background:var(--fundo-cartao);box-shadow:var(--sombra);line-height:1.4;min-height:48px}
+.tx-partes .cabeca-partes{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.tx-partes .sub{margin:0 0 10px}
+.folha-subs{margin:0 0 12px}
+.folha-subs .sub-tx{background:var(--fundo-cartao);border-color:transparent;box-shadow:var(--sombra)}
+.folha-subs .sub-tx.resto{background:none;box-shadow:none;border-color:var(--linha)}
+.folha-subs .sub-tx::before{display:none}
+.folha-subs .sub-nome{background:var(--fundo-campo)!important}
+.folha-subs .sub-tx>.dinheiro{background:var(--fundo-campo);width:6.4em}
+.botao.largo{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.tx-partes .botao.largo{background:var(--fundo-cartao);box-shadow:var(--sombra)}

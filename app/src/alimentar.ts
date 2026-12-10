@@ -1,17 +1,16 @@
 /* Aba Alimentar. Onde se sobe arquivo, classifica, marca fixa, escreve observação e divide transação */
-import { carregarExemplo, E, importarArquivos, NAO, PALETA, salvar } from './estado'
+import { E, NAO, PALETA, salvar } from './estado'
 import { ativas, categoriaDe, corDe, ehFixa, fixas, historico, pedacosDoMes, usoDaCategoria, iconeDe, mesesDisponiveis, nomeDe, nomeMes, renda, transacoesDoMes } from './calculo'
 import { brl, brl2, esc } from './graficos'
 import { icone, iconeAcao, ICONES } from './icones'
-import { chave, num } from './leitores'
+import { chave } from './leitores'
 import { arquivar, desfazer, excluir, mesclar, podeExcluir, reativar } from './categorias'
 import { abrirFolha, fecharFolha, ligarTrocas, linhaEditavel, seletorIcone } from './folha'
-import { conectar, desconectar, estadoNuvem, sincronizar } from './nuvem'
-import { curto, ligarSeletor, mesesDoAno, seletorDeAno, textoSobre, ui } from './comum'
+import { abrirTransacao } from './transacao'
+import { curto, textoSobre, ui } from './comum'
 import type { Tx } from './tipos'
 
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
-const opcoes = (sel: string) => [...E.categorias.filter((c) => !c.arquivada || c.nome === sel).map((c) => c.nome), NAO].map((n) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')
 const bolinha = (cat: string, tam = 34) => `<span class="ico" style="width:${tam}px;height:${tam}px;background:${corDe(cat)};color:${textoSobre(corDe(cat))}">${icone(iconeDe(cat), Math.round(tam * 0.52))}</span>`
 let msgImport = '', filtro = '', busca = '', armado: string | null = null, catAberta: number | null = null
 
@@ -39,7 +38,7 @@ export function alimentar(raiz: HTMLElement) {
         <p class="total">Total por mês <b>${brl2(fx.reduce((s, f) => s + f.v, 0))}</b></p>
       </div>
       <div class="cartao categorias"><h2>Categorias e tetos</h2><p class="sub">Arraste a barra para planejar o mês. Os botões usam a média dos últimos seis meses ou o mês passado, e o risco na barra marca a média. Toque no ícone para trocar cor e ícone.</p>
-        <div class="cats">${E.categorias.map((c, i) => (c.arquivada ? '' : linhaCategoria(c, i))).join('')}</div>
+        <div class="cats">${E.categorias.map((c, i) => ({ c, i, h: historico(c.nome).media })).filter((x) => !x.c.arquivada).sort((x, y) => (y.c.teto || 0) - (x.c.teto || 0) || y.h - x.h).map((x) => linhaCategoria(x.c, x.i)).join('')}</div>
         <form class="nova" id="nova-cat"><input id="nova-nome" placeholder="Nova categoria" required><button class="botao">Adicionar</button></form>
         ${extrasCategorias()}
       </div>
@@ -63,30 +62,17 @@ function linha(t: Tx) {
   const d = new Date(+t.date.slice(0, 4), +t.date.slice(5, 7) - 1, +t.date.slice(8, 10))
   const cat = categoriaDe(t), aj = E.ajustes[t.id] || {}, fixa = ehFixa(t, cat), pelaCat = !!E.categorias.find((c) => c.nome === cat)?.fixa
   const partes = aj.partes || [], resto = t.amount - partes.reduce((s, p) => s + (p.v || 0), 0), rc = aj.resto?.cat || cat
-  const notando = ui.editando === t.id
-  const valor = (v: number) => (v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
-  const icoSel = (c: string, attr: string, rot: string) => seletorIcone(c, attr, rot, 30)
+  /* Tocar na linha abre a transação em tela cheia. Aqui só se lê, menos o ícone e o fixa no computador */
   return `<div class="tx${partes.length ? ' dividida' : ''}" id="tx-${esc(t.id)}">
     ${partes.length ? '<i class="fio" aria-hidden="true"></i>' : ''}
-    <div class="tx-topo">${seletorIcone(cat, `data-cat="${esc(t.merchant)}"`, `Categoria de ${nomeDe(t)}`)}<span class="nome"><b>${esc(nomeDe(t))}</b><small>${SEM[d.getDay()]} ${t.date.slice(8, 10)}/${t.date.slice(5, 7)}, ${esc(t.fonteNome)}${t.pof ? `, parcela ${t.pn} de ${t.pof}` : ''}${cat !== categoriaDe(t) ? '' : `, ${esc(cat)}`}</small></span>
+    <div class="tx-topo" data-abrir="${esc(t.id)}">${seletorIcone(cat, `data-cat="${esc(t.merchant)}"`, `Categoria de ${nomeDe(t)}`)}<button class="nome tx-abrir" aria-label="Abrir ${esc(nomeDe(t))}"><b>${esc(nomeDe(t))}</b><small>${SEM[d.getDay()]} ${t.date.slice(8, 10)}/${t.date.slice(5, 7)}, ${esc(t.fonteNome)}${t.pof ? `, parcela ${t.pn} de ${t.pof}` : ''}, ${esc(cat)}${fixa ? ', fixa' : ''}</small></button>
       <div class="acoes">
         ${cat !== NAO && !t.pof ? `<button class="chip fv-chip${fixa ? ' on' : ''}" data-fixa="${esc(t.merchant)}" aria-pressed="${fixa}" ${pelaCat ? 'disabled title="A categoria inteira é fixa"' : ''}>${fixa ? 'Fixa' : 'Variável'}</button>` : '<span class="fv-chip vazio"></span>'}
-        <button class="chip icone" data-nota="${esc(t.id)}" aria-expanded="${notando}" aria-label="Observação" title="Observação">${iconeAcao('nota')}</button>
-        <button class="chip icone" data-dividir="${esc(t.id)}" aria-label="Dividir em partes" title="Dividir em partes">${iconeAcao('dividir')}</button>
       </div>
       <span class="v">${brl2(t.amount)}</span></div>
-    ${notando ? `<div class="editor"><label class="campo"><span>Observação</span><textarea id="nota" rows="2" placeholder="Ex. presente de aniversário da mãe">${esc(aj.nota || '')}</textarea></label><div class="fim-editor"><button class="botao" id="salvar-nota">Salvar</button><button class="link" id="cancelar-nota">Cancelar</button></div></div>` : aj.nota ? `<p class="nota">${esc(aj.nota)}</p>` : ''}
-    ${partes.length ? `<div class="subs">${partes.map((p, i) => `<div class="sub-tx">
-        ${icoSel(p.cat, `data-pc="${esc(t.id)}|${i}"`, 'Categoria da parte')}
-        <input class="sub-nome" data-pn="${esc(t.id)}|${i}" value="${esc(p.nome)}" placeholder="O que foi" aria-label="O que foi">
-        <div class="dinheiro pequeno"><b>R$</b><input data-pv="${esc(t.id)}|${i}" inputmode="decimal" value="${valor(p.v)}" placeholder="0,00" aria-label="Valor da parte"></div>
-        <button class="x" data-px="${esc(t.id)}|${i}" aria-label="Juntar de volta">×</button></div>`).join('')}
-      ${resto < 0 ? '<p class="neg sub">As partes passam do valor da compra.</p>' : ''}
-      <div class="sub-tx resto">
-        ${icoSel(rc, `data-rc="${esc(t.id)}"`, 'Categoria do restante')}
-        <input class="sub-nome" data-rn="${esc(t.id)}" value="${esc(aj.resto?.nome || '')}" placeholder="Restante" aria-label="Nome do restante">
-        <div class="dinheiro pequeno"><b>R$</b><input data-rv="${esc(t.id)}" inputmode="decimal" value="${valor(resto)}" aria-label="Valor do restante"></div>
-        <span class="x-vazio" aria-hidden="true"></span></div></div>` : ''}
+    ${aj.nota ? `<p class="nota" data-abrir="${esc(t.id)}">${esc(aj.nota)}</p>` : ''}
+    ${partes.length ? `<div class="subs" data-abrir="${esc(t.id)}">${partes.map((p) => `<div class="sub-tx ler">${bolinha(p.cat, 26)}<span class="sub-nome-ler">${esc(p.nome || nomeDe(t))}</span><span class="v">${brl2(p.v)}</span></div>`).join('')}
+      <div class="sub-tx ler resto">${bolinha(rc, 26)}<span class="sub-nome-ler">${esc(aj.resto?.nome || 'Restante')}</span><span class="v${resto < -0.004 ? ' neg' : ''}">${brl2(resto)}</span></div></div>` : ''}
   </div>`
 }
 
@@ -144,31 +130,11 @@ function ligar(raiz: HTMLElement, todas: Tx[], meses: string[]) {
   de<HTMLSelectElement>('[data-cat]').forEach((s) => (s.onchange = () => { const k = chave(s.dataset.cat!); E.regras[k] = { ...(E.regras[k] || { nome: s.dataset.cat! }), cat: s.value, src: 'voce' }; salvar() }))
   de<HTMLButtonElement>('[data-fixa]').forEach((bt) => (bt.onclick = () => { const m = bt.dataset.fixa!, k = chave(m); const t = todas.find((x) => x.merchant === m)!; const r = E.regras[k] || { cat: categoriaDe(t), src: 'auto', nome: m }; E.regras[k] = { ...r, fixa: !r.fixa }; salvar() }))
 
-  /* Nota */
-  de<HTMLButtonElement>('[data-nota]').forEach((bt) => (bt.onclick = () => { ui.editando = ui.editando === bt.dataset.nota ? null : bt.dataset.nota!; redesenhar(); raiz.querySelector<HTMLTextAreaElement>('#nota')?.focus() }))
-  const sn = raiz.querySelector<HTMLButtonElement>('#salvar-nota')
-  if (sn && ui.editando) sn.onclick = () => { const id = ui.editando!, n = raiz.querySelector<HTMLTextAreaElement>('#nota')!.value.trim(); const a = { ...(E.ajustes[id] || {}) }; if (n) a.nota = n; else delete a.nota; guardarAjuste(id, a); ui.editando = null; salvar() }
-  raiz.querySelector<HTMLButtonElement>('#cancelar-nota')?.addEventListener('click', () => { ui.editando = null; redesenhar() })
-
-  /* Divisão. Cada parte é uma transação filha, editada no lugar e ligada à principal */
-  const parte = (ref: string) => { const [id, i] = ref.split('|'); return { id, i: +i, a: E.ajustes[id] } }
-  de<HTMLButtonElement>('[data-dividir]').forEach((bt) => (bt.onclick = () => {
-    const id = bt.dataset.dividir!, t = todas.find((x) => x.id === id)!; const a = { ...(E.ajustes[id] || {}) }
-    a.partes = [...(a.partes || []), { nome: '', cat: categoriaDe(t), v: 0 }]; guardarAjuste(id, a); salvar()
-    const ult = raiz.querySelectorAll<HTMLInputElement>(`[data-pn^="${CSS.escape(id)}|"]`); ult[ult.length - 1]?.focus()
+  /* Abrir a transação em tela cheia. O ícone continua trocando a categoria direto na lista */
+  de('[data-abrir]').forEach((el) => (el.onclick = (e) => {
+    if ((e.target as HTMLElement).closest('.ico-sel, .acoes')) return
+    const t = todas.find((x) => x.id === el.dataset.abrir); if (t) abrirTransacao(t)
   }))
-  de<HTMLInputElement>('[data-pn]').forEach((el) => (el.onchange = () => { const { id, i, a } = parte(el.dataset.pn!); a.partes![i].nome = el.value.trim(); guardarAjuste(id, a); salvar() }))
-  de<HTMLInputElement>('[data-pv]').forEach((el) => (el.onchange = () => { const { id, i, a } = parte(el.dataset.pv!); a.partes![i].v = Math.max(0, num(el.value)); guardarAjuste(id, a); salvar() }))
-  de<HTMLSelectElement>('[data-pc]').forEach((el) => (el.onchange = () => { const { id, i, a } = parte(el.dataset.pc!); a.partes![i].cat = el.value; guardarAjuste(id, a); salvar() }))
-  /* Restante. Nome e categoria ficam guardados; mudar o valor recalcula a última parte */
-  de<HTMLSelectElement>('[data-rc]').forEach((el) => (el.onchange = () => { const a = E.ajustes[el.dataset.rc!]; a.resto = { ...(a.resto || {}), cat: el.value }; salvar() }))
-  de<HTMLInputElement>('[data-rn]').forEach((el) => (el.onchange = () => { const a = E.ajustes[el.dataset.rn!]; a.resto = { ...(a.resto || {}), nome: el.value.trim() || undefined }; salvar() }))
-  de<HTMLInputElement>('[data-rv]').forEach((el) => (el.onchange = () => {
-    const id = el.dataset.rv!, a = E.ajustes[id], t = todas.find((x) => x.id === id)!, ps = a.partes!
-    const outras = ps.slice(0, -1).reduce((s, p) => s + (p.v || 0), 0)
-    ps[ps.length - 1].v = Math.max(0, +(t.amount - outras - Math.max(0, num(el.value))).toFixed(2)); salvar()
-  }))
-  de<HTMLButtonElement>('[data-px]').forEach((el) => (el.onclick = () => { const { id, i, a } = parte(el.dataset.px!); a.partes!.splice(i, 1); guardarAjuste(id, a); salvar() }))
 
   /* Fixas. Tirar uma fixa de transação volta ela para variável; tirar uma da categoria desmarca a categoria */
   de<HTMLButtonElement>('[data-tirar]').forEach((bt) => (bt.onclick = () => { const k = chave(bt.dataset.tirar!); if (E.regras[k]) E.regras[k] = { ...E.regras[k], fixa: false }; salvar() }))
@@ -246,10 +212,6 @@ function gerirCategoria(cat: string) {
   function abrirFolhaDeNovo() { salvar(false) }
 }
 
-function guardarAjuste(id: string, a: { nota?: string; partes?: { nome: string; cat: string; v: number }[] }) {
-  if (a.partes && !a.partes.length) delete a.partes
-  if (a.nota || a.partes) E.ajustes[id] = a; else delete E.ajustes[id]
-}
 function trocarCategoria(de: string, para: string) {
   for (const r of Object.values(E.regras)) if (r.cat === de) r.cat = para
   for (const a of Object.values(E.ajustes)) a.partes?.forEach((p) => { if (p.cat === de) p.cat = para })

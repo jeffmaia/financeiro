@@ -9,6 +9,15 @@ import { textoSobre } from './comum'
 let desenho: ((corpo: HTMLElement) => void) | null = null
 let fundo: HTMLElement | null = null
 let aoFechar: (() => void) | null = null
+let quieto = false
+/* Salva sem redesenhar a folha, para quem está digitando não perder o campo nem o teclado */
+export function salvarQuieto() { quieto = true; try { salvar() } finally { quieto = false } }
+/* Com o teclado aberto, a folha encolhe para caber no que sobra da tela */
+function caber() {
+  const vv = window.visualViewport
+  if (!fundo || !vv) return
+  fundo.style.top = `${vv.offsetTop}px`; fundo.style.height = `${vv.height}px`; fundo.style.bottom = 'auto'
+}
 
 export function abrirFolha(rotulo: string, desenhar: (corpo: HTMLElement) => void, fechou?: () => void) {
   desenho = desenhar; aoFechar = fechou || null
@@ -19,6 +28,9 @@ export function abrirFolha(rotulo: string, desenhar: (corpo: HTMLElement) => voi
     fundo.querySelector<HTMLButtonElement>('.fechar')!.onclick = fecharFolha
     document.body.appendChild(fundo); document.body.classList.add('com-folha')
     document.addEventListener('keydown', esc_)
+    window.visualViewport?.addEventListener('resize', caber); window.visualViewport?.addEventListener('scroll', caber); caber()
+    /* Campo tocado vai para o meio do que está visível, abaixo do cabeçalho fixo */
+    fundo.addEventListener('focusin', (e) => { const el = e.target as HTMLElement; if (el.matches('input,textarea')) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320) })
     requestAnimationFrame(() => fundo?.classList.add('aberta'))
   }
   fundo.querySelector('.folha')!.setAttribute('aria-label', rotulo)
@@ -26,7 +38,7 @@ export function abrirFolha(rotulo: string, desenhar: (corpo: HTMLElement) => voi
   fundo.querySelector<HTMLElement>('.folha')!.focus({ preventScroll: true })
 }
 function redesenhar(topo = false) {
-  if (!fundo || !desenho) return
+  if (!fundo || !desenho || quieto) return
   const corpo = fundo.querySelector<HTMLElement>('.folha-corpo')!, y = corpo.scrollTop
   desenho(corpo); corpo.scrollTop = topo ? 0 : y
 }
@@ -34,6 +46,7 @@ const esc_ = (e: KeyboardEvent) => { if (e.key === 'Escape') fecharFolha() }
 export function fecharFolha() {
   if (!fundo) return
   fundo.remove(); fundo = null; desenho = null; document.body.classList.remove('com-folha'); document.removeEventListener('keydown', esc_)
+  window.visualViewport?.removeEventListener('resize', caber); window.visualViewport?.removeEventListener('scroll', caber)
   const f = aoFechar; aoFechar = null; f?.()
 }
 export const folhaAberta = () => !!fundo
