@@ -448,9 +448,9 @@ body.com-folha{overflow:hidden}
 }
 
 /* Folha da transação. Cabeçalho baixo e fixo para sobrar espaço com o teclado aberto */
-.tx-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding-top:2px;padding-bottom:12px;border-bottom:.5px solid var(--linha);margin-bottom:14px}
-.tx-cab .nome b{display:block;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tx-cab .nome small{display:block;color:var(--suave);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding-top:2px;padding-bottom:12px;border-bottom:.5px solid var(--linha);margin-bottom:14px}
+.tx-cab .nome b{display:block;font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.tx-cab .nome small{display:block;color:var(--suave);font-size:13px;margin-top:2px}
 .tx-cab .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
 .tx-fv{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .tx-fv .segmento button{min-width:84px}
@@ -472,10 +472,11 @@ body.com-folha{overflow:hidden}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,select,textarea{font-size:max(16px,1em)}
 
-/* No celular o menu some ao descer a página e volta ao subir. A faixa do mês continua fixa */
+/* No celular o topo inteiro, menu e faixa do mês, some ao descer a página e volta ao subir */
 @media (max-width:759px){
   .barra{transition:transform .25s ease}
   .barra-dentro{transition:opacity .2s}
-  .barra.recolhida{transform:translateY(calc(-1 * var(--alt-menu,56px)))}
-  .barra.recolhida .barra-dentro{opacity:0;pointer-events:none}
+  .barra.recolhida{transform:translateY(-100%);pointer-events:none}
 }
+
+.tx-cab .v{padding-top:2px}
