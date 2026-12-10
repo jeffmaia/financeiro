@@ -5,7 +5,7 @@ import { categoriaDe, ehFixa, nomeDe } from './calculo'
 import { brl2, esc } from './graficos'
 import { iconeAcao } from './icones'
 import { chave, num } from './leitores'
-import { abrirFolha, salvarQuieto, seletorIcone } from './folha'
+import { abrirFolha, abrirSobre, folhaAberta, registrarTransacao, salvarQuieto, seletorIcone } from './folha'
 import type { Ajuste, Tx } from './tipos'
 
 const SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
@@ -16,9 +16,10 @@ function guardar(id: string, a: Ajuste) {
   if (a.nota || a.partes) E.ajustes[id] = a; else delete E.ajustes[id]
 }
 
+/* Abre sozinha ou por cima de uma folha que já está aberta, como a da categoria ou a do dia */
 export function abrirTransacao(t: Tx, focar?: 'nota' | 'parte') {
   let foco = focar
-  abrirFolha(nomeDe(t), (corpo) => {
+  ;(folhaAberta() ? abrirSobre : abrirFolha)(nomeDe(t), (corpo) => {
     const cat = categoriaDe(t), aj = E.ajustes[t.id] || {}, partes = aj.partes || []
     const fixa = ehFixa(t, cat), pelaCat = !!E.categorias.find((c) => c.nome === cat)?.fixa
     const resto = t.amount - partes.reduce((s, p) => s + (p.v || 0), 0), rc = aj.resto?.cat || cat
@@ -100,3 +101,5 @@ export function abrirTransacao(t: Tx, focar?: 'nota' | 'parte') {
     foco = undefined
   })
 }
+
+registrarTransacao((t) => abrirTransacao(t))

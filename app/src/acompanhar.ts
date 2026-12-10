@@ -40,16 +40,16 @@ export function acompanhar(raiz: HTMLElement) {
   const totCats = cats.reduce((s, c) => s + c.v, 0)
   if (ui.categoria && !cats.some((c) => c.cat === ui.categoria)) ui.categoria = null
   const tetos = E.categorias.filter((c) => c.teto && !c.arquivada && c.nome !== NAO)
-  const tetoTotal = tetos.reduce((s, c) => s + (c.teto || 0), 0)
+  const tetoTotal = tetos.reduce((s, c) => s + (c.teto || 0), 0), tetoRitmo = soVariavelTeto(tetos, ritmoSoVariavel())
   const atual = m === iso(hoje).slice(0, 7)
-  const dias = diaADia(m)
+  const soVar = ritmoSoVariavel(), dias = diasDoRitmo(m, soVar)
   const parc = parcelados().filter((p) => !ui.cartaoParc || p.cartaoId === ui.cartaoParc)
 
   raiz.innerHTML = `
   <section class="faixa">
     <div class="cartao heroi">
-      <div class="kpis"><div><span class="rotulo">Sobra em ${mesP}</span>${grande(sobra, sobra >= 0 ? 'pos' : 'neg')}<span class="sub">de ${brl(R.v)} de renda</span></div>
-        <div><span class="rotulo">Comprometido em ${mesP}</span>${grande(comprometido)}<span class="sub">${somar ? 'fixas, cartões e o planejado' : 'fixas mais o que já está nos cartões'}</span></div></div>
+      <div class="kpis par"><div><span class="rotulo">Sobra</span>${grande(sobra, sobra >= 0 ? 'pos' : 'neg')}<span class="sub">em ${mesP}, de ${brl(R.v)} de renda</span></div>
+        <div><span class="rotulo">Comprometido</span>${grande(comprometido)}<span class="sub">em ${mesP}, ${somar ? 'fixas, cartões e o planejado' : 'fixas mais o que já está nos cartões'}</span></div></div>
       ${barraComposicao(segs, Math.max(R.v, comprometido))}
       <label class="chave"><span><b>Somar o planejado</b><small>${pl.tetoVar ? `${brl(pl.restante)} de ${brl(pl.tetoVar)} do variável planejado ainda por gastar. O que você digita acima do previsto sai daqui` : 'Defina tetos na aba Alimentar'}</small></span><input type="checkbox" role="switch" id="somar" ${E.somarPlanejado ? 'checked' : ''} ${pl.tetoVar ? '' : 'disabled'}></label>
       <div class="campos">${abertas.map((x) => `<label class="campo"><span>Fatura ${esc(x.c.name)} aberta, vence ${dm(x.vence)}</span>
@@ -65,8 +65,9 @@ export function acompanhar(raiz: HTMLElement) {
         <div class="fv-barra">${barraComposicao([{ rotulo: `Fixo ${Math.round((fv.fixo / (fv.total || 1)) * 100)}%`, v: fv.fixo, cor: 'var(--fixo)' }, { rotulo: `Variável ${Math.round((fv.variavel / (fv.total || 1)) * 100)}%`, v: fv.variavel, cor: 'var(--variavel)' }])}</div>
       </div>
       <div class="cartao ritmo"><div class="cabeca-cartao"><span class="rotulo">Ritmo</span>${segmento('ritmo', [['dia', 'Dia a dia'], ['acumulado', 'Acumulado']], ui.ritmo)}</div>
+        <div class="ritmo-fv">${segmento('rfv', [['tudo', 'Com fixo'], ['variavel', 'Só variável']], soVar ? 'variavel' : 'tudo')}</div>
         <div class="fig" id="ritmo"></div>
-        <div class="detalhe-dia">${ui.ritmo === 'dia' ? detalheDia(m, dias, atual ? hoje.getDate() : undefined) : `<div class="legenda"><span><b style="background:var(--destaque)"></b>${nomeMes(m)}</span>${ant ? `<span><b style="background:var(--suave);height:3px;width:14px;border-radius:2px"></b>${nomeMes(ant)}</span>` : ''}${tetoTotal ? `<span><b class="tracinho"></b>Planejado ${brl(tetoTotal)}</span>` : ''}</div><p class="sub">Quanto já tinha saído até cada dia do mês, contando fixas e variáveis. O planejado é a soma dos tetos das categorias.</p>`}</div>
+        <div class="detalhe-dia">${ui.ritmo === 'dia' ? detalheDia(m, dias, atual ? hoje.getDate() : undefined, soVar) : `<div class="legenda"><span><b style="background:var(--destaque)"></b>${nomeMes(m)}${soVar ? ', só variável' : ''}</span>${ant ? `<span><b style="background:var(--suave);height:3px;width:14px;border-radius:2px"></b>${nomeMes(ant)}</span>` : ''}${tetoRitmo ? `<span><b class="tracinho"></b>Planejado ${brl(tetoRitmo)}</span>` : ''}</div><p class="sub">Quanto já tinha saído até cada dia do mês, ${soVar ? 'só com o variável' : 'contando fixas e variáveis'}. O planejado é a soma dos tetos ${soVar ? 'das categorias que não são fixas' : 'das categorias'}.</p>`}</div>
       </div>
     </div>
   </section>
@@ -101,7 +102,7 @@ export function acompanhar(raiz: HTMLElement) {
   const ateDia = atual ? hoje.getDate() : undefined
   const fig = raiz.querySelector<HTMLElement>('#ritmo')!
   if (ui.ritmo === 'dia') barrasDiarias(fig, dias, ateDia, diaSel)
-  else linhaAcumulada(fig, acumulado(m), ant ? acumulado(ant) : null, tetoTotal || null, curto(m), ant ? curto(ant) : '', ateDia)
+  else linhaAcumulada(fig, acumulado(m, soVar), ant ? acumulado(ant, soVar) : null, tetoRitmo || null, curto(m), ant ? curto(ant) : '', ateDia)
   mapaDeAreas(raiz.querySelector('#mapa')!, cats.map((c) => ({ id: c.cat, rotulo: c.cat, v: c.v, cor: corDe(c.cat), icone: iconeDe(c.cat), texto: textoSobre(corDe(c.cat)) })), ui.categoria)
 
   const redesenha = () => acompanhar(raiz)
@@ -113,6 +114,7 @@ export function acompanhar(raiz: HTMLElement) {
   fig.onclick = (e) => { const d = (e.target as Element).closest<SVGElement>('[data-dia]'); if (!d) return; diaSel = +d.dataset.dia!; folhaDia(m, ateDia, () => raiz); redesenha() }
   raiz.querySelectorAll<HTMLButtonElement>('[data-leg]').forEach((b) => (b.onclick = () => escolher(b.dataset.leg!)))
   raiz.querySelectorAll<HTMLButtonElement>('[data-ritmo]').forEach((b) => (b.onclick = () => { ui.ritmo = b.dataset.ritmo as typeof ui.ritmo; redesenha() }))
+  raiz.querySelectorAll<HTMLButtonElement>('[data-rfv]').forEach((b) => (b.onclick = () => { try { localStorage.setItem(CHAVE_RFV, b.dataset.rfv!) } catch { /* sem armazenamento */ } ritmoFV = b.dataset.rfv!; redesenha() }))
   raiz.querySelectorAll<HTMLButtonElement>('[data-fv]').forEach((b) => (b.onclick = () => { ui.filtroFV = b.dataset.fv as typeof ui.filtroFV; redesenha() }))
   raiz.querySelectorAll<HTMLButtonElement>('[data-parc]').forEach((b) => (b.onclick = () => { ui.cartaoParc = b.dataset.parc!; parcSel = null; redesenha() }))
   raiz.querySelectorAll<HTMLButtonElement>('[data-pmes]').forEach((b) => (b.onclick = () => { parcSel = parcSel === b.dataset.pmes ? null : b.dataset.pmes!; redesenha() }))
@@ -125,13 +127,20 @@ export function acompanhar(raiz: HTMLElement) {
   }))
 }
 
-function detalheDia(m: string, dias: { fixo: number; variavel: number }[], ate?: number) {
+/* Ritmo com ou sem o fixo. Sem o fixo, a média por dia é só do variável, que é o que dá para controlar */
+const CHAVE_RFV = 'financeiro:ritmo-fv'
+let ritmoFV = (() => { try { return localStorage.getItem(CHAVE_RFV) || 'tudo' } catch { return 'tudo' } })()
+const ritmoSoVariavel = () => ritmoFV === 'variavel'
+const diasDoRitmo = (m: string, soVar: boolean) => diaADia(m).map((d) => (soVar ? { fixo: 0, variavel: d.variavel } : d))
+const soVariavelTeto = (tetos: typeof E.categorias, soVar: boolean) => tetos.filter((c) => !soVar || !c.fixa).reduce((s, c) => s + (c.teto || 0), 0)
+
+function detalheDia(m: string, dias: { fixo: number; variavel: number }[], ate?: number, soVar = false) {
   const tot = dias.map((d) => d.fixo + d.variavel), usados = tot.slice(0, ate ?? tot.length)
   const media = usados.reduce((a, b) => a + b, 0) / (usados.length || 1)
   const i = diaSel ?? tot.indexOf(Math.max(...tot))
   const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, i + 1)
-  return `<div class="dia-info"><span><b>${diaSel == null ? 'Maior dia, ' + SEM[d.getDay()] : SEM[d.getDay()][0].toUpperCase() + SEM[d.getDay()].slice(1)}, ${d.getDate()}</b><small>${dias[i].fixo ? `fixo ${brl(dias[i].fixo)}, ` : ''}variável ${brl(dias[i].variavel)}</small></span><b class="v">${brl(tot[i])}</b></div>
-    <div class="legenda"><span><b style="background:var(--fixo)"></b>Fixo</span><span><b style="background:var(--variavel)"></b>Variável</span><span><b class="tracinho"></b>Média ${brl(media)} por dia</span><span>Toque numa barra para ver as transações do dia</span></div>`
+  return `<div class="dia-info"><span><b>${diaSel == null ? 'Maior dia, ' + SEM[d.getDay()] : SEM[d.getDay()][0].toUpperCase() + SEM[d.getDay()].slice(1)}, ${d.getDate()}</b><small>${soVar ? 'só variável' : `${dias[i].fixo ? `fixo ${brl(dias[i].fixo)}, ` : ''}variável ${brl(dias[i].variavel)}`}</small></span><b class="v">${brl(tot[i])}</b></div>
+    <div class="legenda">${soVar ? '' : '<span><b style="background:var(--fixo)"></b>Fixo</span>'}<span><b style="background:var(--variavel)"></b>Variável</span><span><b class="tracinho"></b>Média ${brl(media)} por dia${soVar ? ' no variável' : ''}</span><span>Toque numa barra para ver as transações do dia</span></div>`
 }
 
 /* Folha da categoria. Lista do mês com o dia da semana, troca de categoria e atalho para as outras categorias */
@@ -153,11 +162,11 @@ function folhaCategoria(m: string, pagina: () => HTMLElement) {
 /* Folha do dia a dia. O gráfico fica no alto e as transações do dia tocado aparecem embaixo */
 function folhaDia(m: string, ateDia: number | undefined, pagina: () => HTMLElement) {
   abrirFolha('Dia a dia', (corpo) => {
-    const dias = diaADia(m), i = diaSel ?? 0
+    const soVar = ritmoSoVariavel(), dias = diasDoRitmo(m, soVar), i = diaSel ?? 0
     const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, i + 1)
-    const itens = pedacosDoMes(m).filter((p) => p.cat !== NAO && +p.tx.date.slice(8, 10) === i + 1).sort((a, b) => b.v - a.v)
+    const itens = pedacosDoMes(m).filter((p) => p.cat !== NAO && !(soVar && p.fixa) && +p.tx.date.slice(8, 10) === i + 1).sort((a, b) => b.v - a.v)
     const tot = itens.reduce((s, p) => s + p.v, 0)
-    corpo.innerHTML = `<div class="folha-fixo"><div class="folha-cab"><div><h2>Dia a dia</h2><p class="sub">${nomeMes(m)} ${m.slice(0, 4)}. Toque noutra barra para trocar o dia.</p></div></div>
+    corpo.innerHTML = `<div class="folha-fixo"><div class="folha-cab"><div><h2>Dia a dia</h2><p class="sub">${nomeMes(m)} ${m.slice(0, 4)}${soVar ? ', só variável' : ''}. Toque noutra barra para trocar o dia.</p></div></div>
       <div class="fig" id="folha-ritmo"></div>
       <div class="dia-info"><span><b>${SEM[d.getDay()][0].toUpperCase() + SEM[d.getDay()].slice(1)}, ${d.getDate()} de ${MESES[d.getMonth()]}</b><small>${itens.length} ${itens.length === 1 ? 'transação' : 'transações'}</small></span><b class="v">${brl(tot)}</b></div></div>
       <div class="lista-folha">${itens.map((p, k) => linhaEditavel(p, k, false)).join('') || '<p class="sub">Nenhum gasto neste dia.</p>'}</div>`
@@ -170,13 +179,13 @@ function folhaDia(m: string, ateDia: number | undefined, pagina: () => HTMLEleme
 
 function parcelamentos(lista: ReturnType<typeof parcelados>) {
   if (!lista.length) return '<p class="sub">Nenhuma compra parcelada em aberto.</p>'
-  const porMes = parcelasPorMes(lista), max = Math.max(...porMes.map((x) => x.v), 1)
+  const porMes = parcelasPorMes(parcelados(true).filter((p) => !ui.cartaoParc || p.cartaoId === ui.cartaoParc)), max = Math.max(...porMes.map((x) => x.v), 1)
   const restante = lista.reduce((s, p) => s + p.restante, 0), agora = parcelasNaFatura(ui.cartaoParc || undefined)
   const fim = lista.reduce((a, p) => (p.termina > a ? p.termina : a), '')
   const sel = parcSel ? porMes.find((x) => x.mes === parcSel) : null
   const k = (rot: string, v: string, sub = '') => `<div><span class="sub">${rot}</span><div class="numero medio">${v}</div>${sub ? `<small>${sub}</small>` : ''}</div>`
   return `<div class="kpis quatro">${k('Última parcela', `${curto(fim)} ${fim.slice(2, 4)}`, `daqui a ${Math.max(0, (+fim.slice(0, 4) * 12 + +fim.slice(5, 7)) - (new Date().getFullYear() * 12 + new Date().getMonth() + 1))} meses`)}${k('Compras', String(lista.length), 'parceladas em aberto')}${k(`Na fatura de ${agora.mes ? curto(agora.mes) : ''}`, brl(agora.v), 'em parcelas')}${k('Ainda a pagar', brl(restante), 'somando tudo')}</div>
-    <div class="colunas" role="group" aria-label="Parcelas nos próximos meses">${porMes.map((x) => `<button data-pmes="${x.mes}" aria-pressed="${x.mes === parcSel}" class="${parcSel && x.mes !== parcSel ? 'apagado' : ''}" ${x.v ? '' : 'disabled'} aria-label="${curto(x.mes)} ${x.mes.slice(0, 4)} ${brl(x.v)}"><span class="col-v">${x.v ? (x.v / 1000).toFixed(1).replace('.', ',') + 'k' : ''}</span><i style="height:${(x.v / max) * 100}%"></i><small>${curto(x.mes)}</small></button>`).join('')}</div>
+    <div class="colunas" role="group" aria-label="Parcelas nos próximos meses" style="grid-template-columns:repeat(${porMes.length},minmax(0,1fr))">${porMes.map((x) => `<button data-pmes="${x.mes}" aria-pressed="${x.mes === parcSel}" class="${parcSel && x.mes !== parcSel ? 'apagado' : ''}" ${x.v ? '' : 'disabled'} aria-label="${curto(x.mes)} ${x.mes.slice(0, 4)} ${brl(x.v)}"><span class="col-v">${x.v ? (x.v / 1000).toFixed(1).replace('.', ',') + 'k' : ''}</span><i style="height:${(x.v / max) * 100}%"></i><small>${curto(x.mes)}</small></button>`).join('')}</div>
     ${sel ? `<div class="cabeca-cartao sel-parc"><h3>${MESES[+sel.mes.slice(5, 7) - 1]} ${sel.mes.slice(0, 4)}, ${brl2(sel.v)}</h3><button class="link" data-ptodas>Ver todas</button></div>
       <div class="parcelas">${sel.itens.map(({ p, n }) => `<div class="parcela">${bolinha(p.cat, 30)}<span><b>${esc(p.nome)}</b><small>${esc(p.cartao)}, parcela ${n} de ${p.de}</small></span><span class="v"><b>${brl2(p.valor)}</b></span></div>`).join('')}</div>`
     : `<p class="sub">Toque num mês para ver as parcelas dele.</p>

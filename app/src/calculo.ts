@@ -58,10 +58,10 @@ export function fixoVariavel(m: string) {
   return { fixo, variavel: total - fixo, total }
 }
 /* Gasto acumulado dia a dia, pela data da compra */
-export function acumulado(m: string): number[] {
+export function acumulado(m: string, soVariavel = false): number[] {
   const dias = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate()
   const por = new Array(dias).fill(0)
-  for (const p of pedacosDoMes(m)) if (p.cat !== NAO) por[Math.min(dias, +p.tx.date.slice(8, 10)) - 1] += p.v
+  for (const p of pedacosDoMes(m)) if (p.cat !== NAO && !(soVariavel && p.fixa)) por[Math.min(dias, +p.tx.date.slice(8, 10)) - 1] += p.v
   let s = 0
   return por.map((v) => (s += v))
 }
@@ -151,14 +151,14 @@ export function diaADia(m: string) {
 
 /* Compras parceladas que ainda têm parcelas pela frente, pela última fatura de cada cartão */
 export type Parcelado = { venc: string; nome: string; cartao: string; cartaoId: string; parcela: number; de: number; valor: number; faltam: number; restante: number; termina: string; cat: string }
-export function parcelados(): Parcelado[] {
+export function parcelados(comUltima = false): Parcelado[] {
   const out: Parcelado[] = []
   for (const c of E.cartoes) {
     const imp = ultimaFatura(c.id)
     if (!imp) continue
     const v = pd(imp.due!)
     for (const t of transacoes(imp)) {
-      if (!t.pof || t.pn >= t.pof) continue
+      if (!t.pof || t.pn > t.pof || (!comUltima && t.pn === t.pof)) continue
       const faltam = t.pof - t.pn
       const fim = new Date(v.getFullYear(), v.getMonth() + faltam, 1)
       out.push({ venc: imp.due!.slice(0, 7), nome: nomeDe(t).replace(/\s-\sParcela.*$/i, '').replace(/ Parcela \d+\/\d+$/i, ''), cartao: c.name, cartaoId: c.id, parcela: t.pn, de: t.pof, valor: t.amount, faltam, restante: t.amount * faltam, termina: iso(fim).slice(0, 7), cat: categoriaDe(t) })
@@ -167,11 +167,15 @@ export function parcelados(): Parcelado[] {
   return out.sort((a, b) => (a.termina < b.termina ? 1 : -1))
 }
 /* Quanto as parcelas já assumidas cobram em cada um dos próximos meses de vencimento */
-export function parcelasPorMes(lista: Parcelado[], meses = 12) {
-  const hoje = new Date(), base = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)
-  return Array.from({ length: meses }, (_, i) => {
-    const m = new Date(base.getFullYear(), base.getMonth() + i, 1), k = iso(m).slice(0, 7)
-    const itens = lista.map((p) => ({ p, n: p.parcela + ym(pd(k + '-01')) - ym(pd(p.venc + '-01')) })).filter((x) => x.n > x.p.parcela && x.n <= x.p.de)
+/* Parcelas por mês de vencimento, da fatura atual até a última parcela, no máximo doze meses.
+   A lista precisa vir com as parcelas que terminam na fatura atual, para a primeira barra bater com a fatura */
+export function parcelasPorMes(lista: Parcelado[], limite = 12) {
+  if (!lista.length) return []
+  const ini = lista.reduce((a, p) => (p.venc < a ? p.venc : a), lista[0].venc), fim = lista.reduce((a, p) => (p.termina > a ? p.termina : a), '')
+  const n = Math.min(limite, ym(pd(fim + '-01')) - ym(pd(ini + '-01')) + 1)
+  return Array.from({ length: Math.max(1, n) }, (_, i) => {
+    const m = new Date(+ini.slice(0, 4), +ini.slice(5, 7) - 1 + i, 1), k = iso(m).slice(0, 7)
+    const itens = lista.map((p) => ({ p, n: p.parcela + ym(pd(k + '-01')) - ym(pd(p.venc + '-01')) })).filter((x) => x.n >= x.p.parcela && x.n <= x.p.de)
     return { mes: k, v: itens.reduce((s, x) => s + x.p.valor, 0), itens }
   })
 }

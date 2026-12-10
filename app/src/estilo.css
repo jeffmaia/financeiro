@@ -480,3 +480,22 @@ input,select,textarea{font-size:max(16px,1em)}
 }
 
 .tx-cab .v{padding-top:2px}
+
+/* Sobra e comprometido lado a lado com o mesmo tamanho, rótulo curto em cima e o mês embaixo */
+.heroi .kpis.par .numero,.heroi .kpis.par>div:first-child .numero{font-size:32px}
+.kpis.par .rotulo{white-space:nowrap}
+@media (min-width:760px){.heroi .kpis.par .numero,.heroi .kpis.par>div:first-child .numero{font-size:44px}}
+
+/* Legenda com valor: bolinha, valor e nome, os valores numa coluna para ler de cima a baixo */
+.legenda.valores{display:grid;grid-template-columns:10px max-content minmax(0,1fr);gap:8px 10px;align-items:center}
+.legenda.valores span{display:contents}
+.legenda.valores em{text-align:right}
+.cartao.fv .legenda.valores{grid-template-columns:10px max-content minmax(0,1fr)}
+
+/* A variação contra o mês anterior sempre em duas linhas, valor em cima e o mês embaixo */
+.kpis.tres .delta b{display:block}
+
+.ritmo-fv{margin:-2px 0 10px}
+.tx-folha [data-abrir-tx],.tx-folha .nome{cursor:pointer}
+.tx-folha{cursor:pointer}
+.cartao.ritmo>.ritmo-fv{grid-column:1/-1}

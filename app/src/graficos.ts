@@ -30,7 +30,7 @@ export type Seg = { rotulo: string; v: number; cor: string; tracejado?: boolean 
 export function barraComposicao(segs: Seg[], base?: number) {
   const tot = base || segs.reduce((s, x) => s + Math.max(0, x.v), 0) || 1
   return `<div class="composicao" role="img" aria-label="${esc(segs.map((s) => s.rotulo + ' ' + brl(s.v)).join(', '))}">${segs.filter((s) => s.v > 0).map((s) => `<i style="flex-grow:${s.v / tot};background:${s.cor}"${s.tracejado ? ' class="prevista"' : ''}></i>`).join('')}</div>
-  <div class="legenda">${segs.map((s) => `<span><b style="background:${s.cor}"></b>${esc(s.rotulo)} <em>${brl(s.v)}</em></span>`).join('')}</div>`
+  <div class="legenda valores">${segs.map((s) => `<span><b style="background:${s.cor}"></b><em>${brl(s.v)}</em>${esc(s.rotulo)}</span>`).join('')}</div>`
 }
 
 /* Mapa de áreas (C3), com divisão quadrada para os blocos não ficarem finos */
