@@ -203,13 +203,14 @@ svg text.val-bloco{font-size:13px;font-weight:700}
 .parcela .v small{text-align:right}
 
 /* Mês a mês (G2). No celular os valores ficam embaixo do nome; no computador ganham colunas */
+.spark{grid-template-columns:30px 1fr 112px}
 .spark.cab{padding:0 0 6px;font-size:12px;color:var(--suave);font-weight:600}
 .spark.cab span:first-child{width:30px}
 .spark.cab span:last-child{text-align:right}
 .spark svg{display:block;flex:none}
 .spark>span:nth-child(2){overflow:hidden}
 .spark small em{font-style:normal;font-weight:600;color:var(--tinta)}
-.col-pico,.col-mes{display:none}
+.col-pico,.col-mes{display:none;text-align:left;justify-self:start}
 .col-pico b,.col-mes b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 
 /* Alimentar */
@@ -344,8 +345,15 @@ body.com-folha{overflow:hidden}
   .acoes,.nota,.editor{margin-left:46px}
   .meses12{grid-template-columns:repeat(12,minmax(0,1fr))}
   .kpis.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .spark{grid-template-columns:auto minmax(9em,1.2fr) 1fr 1fr auto;gap:18px}
+  .spark{grid-template-columns:30px minmax(9em,1.2fr) 1fr 1fr 220px;gap:18px}
   .col-pico,.col-mes{display:block}
+  .cartao.fv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 40px;align-items:center}
+  .cartao.fv>.rotulo{grid-column:1/-1}
+  .cartao.fv .kpis{margin-bottom:0}
+  .cartao.ritmo{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0 28px;align-items:center}
+  .cartao.ritmo>.cabeca-cartao{grid-column:1/-1}
+  .cartao.ritmo .detalhe-dia{margin-top:0}
+  .cartao.ritmo .dia-info{margin-bottom:12px}
   .so-celular{display:none}
   .spark.cab span:nth-child(3),.spark.cab span:nth-child(4){display:block}
   .folha{height:min(88vh,900px);border-radius:20px;margin-bottom:4vh}

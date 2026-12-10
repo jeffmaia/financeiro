@@ -71,10 +71,13 @@ export function mapaDeAreas(el: HTMLElement, itens: (Bloco & { icone?: string; t
 /* Barras do dia a dia, empilhando fixo e variável, com a média do mês tracejada */
 export function barrasDiarias(el: HTMLElement, dias: { fixo: number; variavel: number }[], ateDia: number | undefined, sel: number | null) {
   figura(el, (W, H) => {
-    const base = 24, topo = 10, n = dias.length, bw = W / n, gap = Math.max(1.5, bw * 0.22)
-    const tot = dias.map((d) => d.fixo + d.variavel), max = Math.max(...tot, 1)
+    const base = 24, topo = 22, n = dias.length, bw = W / n, gap = Math.max(1.5, bw * 0.22)
+    /* Um dia muito acima dos outros, como o do aluguel, achataria o resto. A escala para um pouco acima
+       do segundo maior dia e a barra que passa ganha um corte e o valor escrito em cima */
+    const tot = dias.map((d) => d.fixo + d.variavel), ord = [...tot].sort((a, b) => b - a)
+    const corta = ord[0] > ord[1] * 1.8 && ord[1] > 0, max = corta ? ord[1] * 1.3 : Math.max(ord[0], 1)
     const usados = tot.slice(0, ateDia ?? n), media = usados.reduce((a, b) => a + b, 0) / (usados.length || 1)
-    const Y = (v: number) => (v / max) * (H - topo - base)
+    const Y = (v: number) => (Math.min(v, max) / max) * (H - topo - base)
     let o = `<line x1="0" x2="${W}" y1="${H - base}" y2="${H - base}" class="eixo"/>`
     dias.forEach((d, i) => {
       const x = i * bw + gap / 2, w = bw - gap, hv = Y(d.variavel), hf = Y(d.fixo), rr = Math.min(4, w / 2)
@@ -82,6 +85,11 @@ export function barrasDiarias(el: HTMLElement, dias: { fixo: number; variavel: n
       o += `<g class="dia${apagado}" data-dia="${i}"><rect x="${i * bw}" y="${topo}" width="${bw}" height="${H - base - topo}" fill="transparent"/>`
       if (hv > 0) o += `<rect x="${x}" y="${H - base - hf - hv}" width="${w}" height="${Math.max(2, hv - (hf ? 1.5 : 0))}" rx="${rr}" fill="var(--variavel)"/>`
       if (hf > 0) o += `<rect x="${x}" y="${H - base - hf}" width="${w}" height="${Math.max(2, hf)}" rx="${rr}" fill="var(--fixo)"/>`
+      if (corta && tot[i] > max) {
+        const yc = H - base - Y(max) + 10
+        o += `<rect x="${x - 1}" y="${yc}" width="${w + 2}" height="3" fill="var(--fundo-cartao)" transform="rotate(-12 ${x + w / 2} ${yc + 1.5})"/>`
+        o += texto(Math.min(W - 2, Math.max(2, x + w / 2)), topo - 7, brl(tot[i]), { a: x < 30 ? 'start' : x > W - 30 ? 'end' : 'middle', cls: 'forte' })
+      }
       if (!hv && !hf && (ateDia == null || i < ateDia)) o += `<rect x="${x}" y="${H - base - 2}" width="${w}" height="2" rx="1" fill="var(--linha)"/>`
       o += `</g>`
     })

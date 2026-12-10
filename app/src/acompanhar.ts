@@ -59,12 +59,12 @@ export function acompanhar(raiz: HTMLElement) {
 
   <section class="faixa">
     <div class="cabeca"><h2>Mês</h2>${seletorDeAno(meses, m)}</div>${mesesDoAno(meses, m)}
-    <div class="grade dois">
-      <div class="cartao"><span class="rotulo">Fixo contra variável</span>
+    <div class="grade">
+      <div class="cartao fv"><span class="rotulo">Fixo contra variável</span>
         <div class="kpis tres">${(['fixo', 'variavel', 'total'] as const).map((k) => `<div><span class="sub">${{ fixo: 'Fixo', variavel: 'Variável', total: 'Total' }[k]}</span><div class="numero medio">${brl(fv[k])}</div>${delta(fv[k], fvAnt ? fvAnt[k] : null, ant ? curto(ant) : '')}</div>`).join('')}</div>
-        ${barraComposicao([{ rotulo: `Fixo ${Math.round((fv.fixo / (fv.total || 1)) * 100)}%`, v: fv.fixo, cor: 'var(--fixo)' }, { rotulo: `Variável ${Math.round((fv.variavel / (fv.total || 1)) * 100)}%`, v: fv.variavel, cor: 'var(--variavel)' }])}
+        <div class="fv-barra">${barraComposicao([{ rotulo: `Fixo ${Math.round((fv.fixo / (fv.total || 1)) * 100)}%`, v: fv.fixo, cor: 'var(--fixo)' }, { rotulo: `Variável ${Math.round((fv.variavel / (fv.total || 1)) * 100)}%`, v: fv.variavel, cor: 'var(--variavel)' }])}</div>
       </div>
-      <div class="cartao"><div class="cabeca-cartao"><span class="rotulo">Ritmo</span>${segmento('ritmo', [['dia', 'Dia a dia'], ['acumulado', 'Acumulado']], ui.ritmo)}</div>
+      <div class="cartao ritmo"><div class="cabeca-cartao"><span class="rotulo">Ritmo</span>${segmento('ritmo', [['dia', 'Dia a dia'], ['acumulado', 'Acumulado']], ui.ritmo)}</div>
         <div class="fig" id="ritmo"></div>
         <div class="detalhe-dia">${ui.ritmo === 'dia' ? detalheDia(m, dias, atual ? hoje.getDate() : undefined) : `<div class="legenda"><span><b style="background:var(--destaque)"></b>${nomeMes(m)}</span>${ant ? `<span><b style="background:var(--suave);height:3px;width:14px;border-radius:2px"></b>${nomeMes(ant)}</span>` : ''}${tetoTotal ? `<span><b class="tracinho"></b>Planejado ${brl(tetoTotal)}</span>` : ''}</div><p class="sub">Quanto já tinha saído até cada dia do mês, contando fixas e variáveis. O planejado é a soma dos tetos das categorias.</p>`}</div>
       </div>
