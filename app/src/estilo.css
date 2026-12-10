@@ -240,7 +240,7 @@ svg text.val-bloco{font-size:13px;font-weight:700}
 .acoes{display:flex;gap:6px;margin:0;align-items:center}
 .fv-chip{min-width:84px;justify-content:center;text-align:center}
 .fv-chip.vazio{display:inline-block}
-.acoes select{font-size:14px;min-height:34px;padding:4px 28px 4px 12px;border-radius:99px;flex:1 1 auto;width:0;max-width:16em;text-overflow:ellipsis}
+.acoes select{font-size:16px;min-height:34px;padding:4px 28px 4px 12px;border-radius:99px;flex:1 1 auto;width:0;max-width:16em;text-overflow:ellipsis}
 .acoes .chip{min-height:34px}
 .chip.icone{width:38px;padding:0;display:grid;place-items:center;color:var(--suave)}
 .nota{margin:8px 0 0;font-size:14px;color:var(--suave);background:var(--fundo-campo);border-radius:10px;padding:8px 12px}
@@ -255,11 +255,11 @@ svg text.val-bloco{font-size:13px;font-weight:700}
 .sub-tx{display:flex;gap:6px;align-items:center;background:color-mix(in srgb,var(--destaque) 5%,var(--fundo-cartao));border:1px solid color-mix(in srgb,var(--destaque) 18%,transparent);border-radius:14px;padding:5px 6px 5px 8px;position:relative}
 .sub-tx::before{content:"";position:absolute;left:-15px;top:50%;width:14px;border-top:2px solid var(--linha)}
 .sub-tx.resto{background:none;border-style:dashed;border-color:var(--linha)}
-.sub-nome{flex:1 1 auto;width:0;min-height:34px!important;padding:5px 8px!important;background:var(--fundo-cartao)!important;font-size:15px!important}
+.sub-nome{flex:1 1 auto;width:0;min-height:34px!important;padding:5px 8px!important;background:var(--fundo-cartao)!important;font-size:16px!important}
 .sub-tx.resto .sub-nome{background:var(--fundo-campo)!important}
 .sub-tx>.dinheiro{flex:none;width:5.9em;min-height:34px;padding:0 8px;background:var(--fundo-cartao)}
 .sub-tx.resto>.dinheiro{background:var(--fundo-campo)}
-.sub-tx>.dinheiro input{text-align:right;font-size:15px}
+.sub-tx>.dinheiro input{text-align:right;font-size:16px}
 .sub-tx>.dinheiro b{font-size:12px;margin-right:2px}
 .sub-tx>.x,.x-vazio{width:28px;height:28px;flex:none;font-size:18px}
 .ico-sel{position:relative;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
@@ -343,7 +343,7 @@ body.com-folha{overflow:hidden}
 .tx-folha:last-child{border-bottom:0}
 .tx-folha .nome b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx-folha .v{font-weight:600}
-.tx-folha select{display:none;font-size:14px;min-height:34px;padding:4px 28px 4px 12px;border-radius:99px;justify-self:start;max-width:100%}
+.tx-folha select{display:none;font-size:16px;min-height:34px;padding:4px 28px 4px 12px;border-radius:99px;justify-self:start;max-width:100%}
 .nota-curta{font-style:italic}
 
 /* Telas maiores */
@@ -467,3 +467,7 @@ body.com-folha{overflow:hidden}
 .folha-subs .sub-tx>.dinheiro{background:var(--fundo-campo);width:6.4em}
 .botao.largo{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
 .tx-partes .botao.largo{background:var(--fundo-cartao);box-shadow:var(--sombra)}
+
+/* Sem zoom. Toque duplo não amplia e todo campo tem 16px ou mais, para o iPhone não aproximar ao focar */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,select,textarea{font-size:max(16px,1em)}

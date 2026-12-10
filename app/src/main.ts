@@ -38,3 +38,6 @@ aoMudar(() => { const y = scrollY; desenhar(); scrollTo({ top: y }) })
 aoMudarNuvem(() => { if (ui.aba === 'config') { const y = scrollY; desenhar(); scrollTo({ top: y }) } })
 if (!Object.keys(E.imports).length) carregarExemplo().catch(() => desenhar()).finally(ligarNuvem)
 else { desenhar(); ligarNuvem() }
+
+/* O Safari do iPhone ignora user-scalable no gesto de pinça, então o gesto é barrado aqui */
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
