@@ -19,11 +19,16 @@
 <header class="barra">
   <div class="barra-dentro">
     <span class="marca">Financeiro</span>
-    <nav class="abas" role="tablist" aria-label="Seções">
-      <button role="tab" data-aba="acompanhar" aria-selected="true">Acompanhar</button>
-      <button role="tab" data-aba="alimentar" aria-selected="false">Alimentar</button>
-    </nav>
+    <div class="topo-acoes">
+      <button class="botao-icone" id="importar-topo" aria-label="Importar arquivos" title="Importar arquivos"></button>
+      <nav class="abas" role="tablist" aria-label="Seções">
+        <button role="tab" data-aba="config" aria-selected="false" aria-label="Configurações" title="Configurações" class="aba-icone"></button>
+        <button role="tab" data-aba="acompanhar" aria-selected="true">Acompanhar</button>
+        <button role="tab" data-aba="alimentar" aria-selected="false">Alimentar</button>
+      </nav>
+    </div>
   </div>
+  <div class="barra-mes" id="barra-mes"></div>
 </header>
 <main id="conteudo"><p class="carregando">Carregando…</p></main>
 <script type="module" src="/src/main.ts"></script>

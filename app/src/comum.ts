@@ -1,7 +1,7 @@
 import { MESES } from './calculo'
 import { brl } from './graficos'
 /* Escolhas de tela que valem nas duas abas */
-export const ui: { mes: string | null; categoria: string | null; editando: string | null; aba: 'acompanhar' | 'alimentar'; filtroFV: 'tudo' | 'fixo' | 'variavel'; ritmo: 'dia' | 'acumulado'; cartaoParc: string } =
+export const ui: { mes: string | null; categoria: string | null; editando: string | null; aba: 'acompanhar' | 'alimentar' | 'config'; filtroFV: 'tudo' | 'fixo' | 'variavel'; ritmo: 'dia' | 'acumulado'; cartaoParc: string } =
   { mes: null, categoria: null, editando: null, aba: 'acompanhar', filtroFV: 'tudo', ritmo: 'dia', cartaoParc: '' }
 
 const curto = (k: string) => MESES[+k.slice(5, 7) - 1].slice(0, 3)

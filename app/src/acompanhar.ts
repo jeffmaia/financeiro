@@ -58,7 +58,7 @@ export function acompanhar(raiz: HTMLElement) {
   </section>
 
   <section class="faixa">
-    <div class="cabeca"><h2>Mês</h2>${seletorDeAno(meses, m)}</div>${mesesDoAno(meses, m)}
+    <div class="cabeca"><h2>${MESES[+m.slice(5, 7) - 1][0].toUpperCase() + MESES[+m.slice(5, 7) - 1].slice(1)} de ${m.slice(0, 4)}</h2></div>
     <div class="grade">
       <div class="cartao fv"><span class="rotulo">Fixo contra variável</span>
         <div class="kpis tres">${(['fixo', 'variavel', 'total'] as const).map((k) => `<div><span class="sub">${{ fixo: 'Fixo', variavel: 'Variável', total: 'Total' }[k]}</span><div class="numero medio">${brl(fv[k])}</div>${delta(fv[k], fvAnt ? fvAnt[k] : null, ant ? curto(ant) : '')}</div>`).join('')}</div>
@@ -117,7 +117,6 @@ export function acompanhar(raiz: HTMLElement) {
   raiz.querySelectorAll<HTMLButtonElement>('[data-parc]').forEach((b) => (b.onclick = () => { ui.cartaoParc = b.dataset.parc!; parcSel = null; redesenha() }))
   raiz.querySelectorAll<HTMLButtonElement>('[data-pmes]').forEach((b) => (b.onclick = () => { parcSel = parcSel === b.dataset.pmes ? null : b.dataset.pmes!; redesenha() }))
   raiz.querySelector<HTMLButtonElement>('[data-ptodas]')?.addEventListener('click', () => { parcSel = null; redesenha() })
-  ligarSeletor(raiz, meses, (k) => { ui.mes = k; ui.categoria = null; diaSel = null; redesenha() })
   raiz.querySelector<HTMLInputElement>('#somar')!.onchange = (e) => { E.somarPlanejado = (e.target as HTMLInputElement).checked; salvar() }
   raiz.querySelectorAll<HTMLInputElement>('[data-parcial]').forEach((el) => (el.onchange = () => {
     const c = E.cartoes.find((x) => x.id === el.dataset.parcial)!; const v = el.value.trim()
@@ -158,9 +157,9 @@ function folhaDia(m: string, ateDia: number | undefined, pagina: () => HTMLEleme
     const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, i + 1)
     const itens = pedacosDoMes(m).filter((p) => p.cat !== NAO && +p.tx.date.slice(8, 10) === i + 1).sort((a, b) => b.v - a.v)
     const tot = itens.reduce((s, p) => s + p.v, 0)
-    corpo.innerHTML = `<div class="folha-cab"><div><h2>Dia a dia</h2><p class="sub">${nomeMes(m)} ${m.slice(0, 4)}. Toque noutra barra para trocar o dia.</p></div></div>
+    corpo.innerHTML = `<div class="folha-fixo"><div class="folha-cab"><div><h2>Dia a dia</h2><p class="sub">${nomeMes(m)} ${m.slice(0, 4)}. Toque noutra barra para trocar o dia.</p></div></div>
       <div class="fig" id="folha-ritmo"></div>
-      <div class="dia-info"><span><b>${SEM[d.getDay()][0].toUpperCase() + SEM[d.getDay()].slice(1)}, ${d.getDate()} de ${MESES[d.getMonth()]}</b><small>${itens.length} ${itens.length === 1 ? 'transação' : 'transações'}</small></span><b class="v">${brl(tot)}</b></div>
+      <div class="dia-info"><span><b>${SEM[d.getDay()][0].toUpperCase() + SEM[d.getDay()].slice(1)}, ${d.getDate()} de ${MESES[d.getMonth()]}</b><small>${itens.length} ${itens.length === 1 ? 'transação' : 'transações'}</small></span><b class="v">${brl(tot)}</b></div></div>
       <div class="lista-folha">${itens.map((p, k) => linhaEditavel(p, k, false)).join('') || '<p class="sub">Nenhum gasto neste dia.</p>'}</div>`
     const f = corpo.querySelector<HTMLElement>('#folha-ritmo')!
     barrasDiarias(f, dias, ateDia, i)
